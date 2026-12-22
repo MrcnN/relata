@@ -1,11 +1,91 @@
-/* Temel stiller sonraki adımda Tailwind tokenları ile yapılandırılacak */
-*,
-*::before,
-*::after {
-  box-sizing: border-box;
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  /* Ana renk tokenları */
+  --relata-navy: #0a1128;
+  --relata-red: #dc2626;
+  --relata-red-light: #ef4444;
+  --relata-red-dark: #b91c1c;
+  --relata-eyebrow: #f87171;
+  --relata-blue: #2563eb;
+  --relata-white: #ffffff;
+
+  /* Metin tokenları */
+  --relata-text-primary: #111827;
+  --relata-text-body: #374151;
+  --relata-text-secondary: #6b7280;
+
+  /* Kenarlık tokenları */
+  --relata-border-subtle: #e5e7eb;
+  --relata-border-default: #d1d5db;
+
+  /* Zemin tokenları */
+  --relata-surface-canvas: #f8fafc;
+  --relata-surface-panel: #f9fafb;
+  --relata-surface-hover: #f1f5f9;
+  --relata-surface-card: #ffffff;
+
+  /* Koyu canvas tokenları */
+  --relata-dark-canvas: #0b1a33;
+  --relata-dark-grid: #3b5478;
+
+  /* Aktif canvas değişkenleri (açık tema varsayılan) */
+  --canvas-bg: #f8fafc;
+  --canvas-grid: #e5e7eb;
+  --canvas-border: #d1d5db;
+
+  /* Bilgi kutusu (Callout) semantik tokenları */
+  --callout-info-border: #2563eb;
+  --callout-info-bg: #eff6ff;
+  --callout-info-text: #1e40af;
+
+  --callout-tip-border: #16a34a;
+  --callout-tip-bg: #f0fdf4;
+  --callout-tip-text: #166534;
+
+  --callout-warning-border: #d97706;
+  --callout-warning-bg: #fffbeb;
+  --callout-warning-text: #92400e;
+
+  --callout-danger-border: #dc2626;
+  --callout-danger-bg: #fef2f2;
+  --callout-danger-text: #991b1b;
 }
 
-body {
-  margin: 0;
-  font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+[data-canvas-theme='dark'] {
+  --canvas-bg: #0b1a33;
+  --canvas-grid: #3b5478;
+  --canvas-border: #3b5478;
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+    margin: 0;
+  }
+
+  body {
+    background-color: var(--relata-surface-canvas);
+    color: var(--relata-text-body);
+    font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* Etkileşim/odak halkası kuralı: her zaman mavi (#2563eb) */
+  :focus-visible {
+    outline: 2px solid var(--relata-blue);
+    outline-offset: 2px;
+  }
+}
+
+.relata-canvas-grid {
+  background-color: var(--canvas-bg);
+  background-image:
+    linear-gradient(to right, var(--canvas-grid) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--canvas-grid) 1px, transparent 1px);
+  background-size: 24px 24px;
 }
