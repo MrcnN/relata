@@ -38,21 +38,21 @@
 ---
 
 ## Faz 3: SQL Motoru, Doğrulama ve Import/Export
-- [ ] `/client/src/engine/sqlGenerator.js` modülünü yaz:
-  - [ ] Topolojik sıralama (önce bağımsız tablolar, sonra FK içeren tablolar veya ayrı `ALTER TABLE` bloğu)
-  - [ ] PostgreSQL diyalekt desteği (`SERIAL`/`UUID`/`JSONB`/`TIMESTAMPTZ`, çift tırnak kaçışı)
-  - [ ] MySQL diyalekt desteği (`AUTO_INCREMENT`/`CHAR(36)`/`JSON`/`DATETIME`, backtick kaçışı)
-  - [ ] İndeks ve constraint (`UNIQUE`, `FOREIGN KEY ... ON DELETE`) üretimi
-- [ ] `/client/src/engine/schemaValidator.js` doğrulama motorunu yaz:
-  - [ ] `danger` (kritik): Aynı tabloda tekrar eden kolon adı, eksik/boş tablo adı, kopuk FK referansı
-  - [ ] `warning` (uyarı): Primary Key olmayan tablo, FK ile hedef PK veri tipi uyuşmazlığı
-  - [ ] `tip` (ipucu): FK kolonunda indeks eksikliği önerisi, `created_at` zaman damgası önerisi
-  - [ ] `info` (not): Tablo/ilişki istatistikleri ve N:M ara tablo bilgisi
+- [x] `/client/src/engine/sqlGenerator.js` modülünü yaz:
+  - [x] Topolojik sıralama (önce bağımsız tablolar, sonra FK içeren tablolar veya ayrı `ALTER TABLE` bloğu)
+  - [x] PostgreSQL diyalekt desteği (`SERIAL`/`UUID`/`JSONB`/`TIMESTAMPTZ`, çift tırnak kaçışı)
+  - [x] MySQL diyalekt desteği (`AUTO_INCREMENT`/`CHAR(36)`/`JSON`/`DATETIME`, backtick kaçışı)
+  - [x] İndeks ve constraint (`UNIQUE`, `FOREIGN KEY ... ON DELETE`) üretimi
+- [x] `/client/src/engine/schemaValidator.js` doğrulama motorunu yaz:
+  - [x] `danger` (kritik): Aynı tabloda tekrar eden kolon adı, eksik/boş tablo adı, kopuk FK referansı
+  - [x] `warning` (uyarı): Primary Key olmayan tablo, FK ile hedef PK veri tipi uyuşmazlığı
+  - [x] `tip` (ipucu): FK kolonunda indeks eksikliği önerisi, `created_at` zaman damgası önerisi
+  - [x] `info` (not): Tablo/ilişki istatistikleri ve N:M ara tablo bilgisi
 - [ ] Canlı SQL Önizleme panelini (Drawer/Modal) yap: diyalekt sekmesi, syntax renklendirme, tek tıkla kopyala, `.sql` indir
 - [ ] Şema Doğrulama panelini 4 semantik `Callout` stiliyle arayüze bağla; hataya tıklayınca ilgili tabloya odaklan (zoom-to-node)
 - [ ] JSON olarak şema dışa aktarma (`.json`) ve içe aktarma (import + şema doğrulama) özelliğini ekle
-- [ ] Temel `CREATE TABLE` SQL metnini okuyup canvas'a çizen `/client/src/engine/sqlParser.js` modülünü yaz
-- [ ] Vitest kur ve `sqlGenerator`, `schemaValidator`, `sqlParser` için birim testlerini yaz
+- [x] Temel `CREATE TABLE` SQL metnini okuyup canvas'a çizen `/client/src/engine/sqlParser.js` modülünü yaz
+- [x] Vitest kur ve `sqlGenerator`, `schemaValidator`, `sqlParser` için birim testlerini yaz
 
 ---
 
