@@ -6,7 +6,7 @@ import {
   ReactFlow,
 } from '@xyflow/react';
 import { useCallback, useMemo, useRef } from 'react';
-import { Plus, RotateCcw } from 'lucide-react';
+import { Plus } from 'lucide-react';
 import { TABLE_ACCENT_MAP } from '../../store/schemaConstants.js';
 import { useSchemaStore } from '../../store/useSchemaStore.js';
 import { Button } from '../ui/index.js';
@@ -68,7 +68,6 @@ export function DiagramCanvas({ onRequestDeleteTable, onOpenInspector }) {
   const commitTableDragHistory = useSchemaStore((state) => state.commitTableDragHistory);
   const addRelation = useSchemaStore((state) => state.addRelation);
   const addTable = useSchemaStore((state) => state.addTable);
-  const resetToSampleSchema = useSchemaStore((state) => state.resetToSampleSchema);
 
   const isDark = theme === 'dark';
 
@@ -241,17 +240,13 @@ export function DiagramCanvas({ onRequestDeleteTable, onOpenInspector }) {
                 isDark ? 'text-relata-white/75' : 'text-relata-text-secondary',
               ].join(' ')}
             >
-              Yeni bir tablo ekleyerek sıfırdan başlayabilir veya örnek başlangıç şemasını
-              yükleyebilirsiniz.
+              Yeni bir tablo ekleyebilir veya &quot;İçe / Dışa Aktar&quot; ile mevcut SQL DDL
+              kodunuzdan diyagram üretebilirsiniz.
             </p>
             <div className="mt-4 flex flex-wrap justify-center gap-2">
               <Button variant="primary" size="sm" onClick={() => addTable({ x: 180, y: 140 })}>
                 <Plus className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>İlk Tabloyu Ekle</span>
-              </Button>
-              <Button variant="secondary" size="sm" onClick={resetToSampleSchema}>
-                <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Örnek Şema Yükle</span>
               </Button>
             </div>
           </div>

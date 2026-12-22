@@ -21,34 +21,43 @@ function isEditableElement(target) {
 }
 
 /**
- * Relata ana ER Diyagram editör sayfası.
+ * Relata ana ER Diyagram editör sayfası (SQL Server proje senkronizasyonlu).
  */
-export function EditorPage() {
+export function EditorPage({ onBackToDashboard }) {
   const [inspectorTab, setInspectorTab] = useState('properties');
   const [isInspectorOpen, setIsInspectorOpen] = useState(true);
   const [isSqlDrawerOpen, setIsSqlDrawerOpen] = useState(false);
   const [isImportExportOpen, setIsImportExportOpen] = useState(false);
   const [pendingDeleteTable, setPendingDeleteTable] = useState(null);
-  const [saveFeedback, setSaveFeedback] = useState(false);
 
+  const activeProjectId = useSchemaStore((state) => state.activeProjectId);
   const relations = useSchemaStore((state) => state.relations);
+  const isDirty = useSchemaStore((state) => state.isDirty);
+  const syncError = useSchemaStore((state) => state.syncError);
   const addTable = useSchemaStore((state) => state.addTable);
   const applyAutoLayout = useSchemaStore((state) => state.applyAutoLayout);
   const deleteTable = useSchemaStore((state) => state.deleteTable);
-  const saveDraftNow = useSchemaStore((state) => state.saveDraftNow);
+  const saveProjectToDb = useSchemaStore((state) => state.saveProjectToDb);
 
-  const triggerSave = useCallback(() => {
-    const saved = saveDraftNow();
-    if (saved) {
-      setSaveFeedback(true);
-    }
-  }, [saveDraftNow]);
+  const triggerSave = useCallback(async () => {
+    await saveProjectToDb();
+  }, [saveProjectToDb]);
 
+  // Şema değişikliklerini 900ms debounce ile SQL Server'a otomatik kaydet
   useEffect(() => {
-    if (!saveFeedback) return undefined;
-    const timer = window.setTimeout(() => setSaveFeedback(false), 2000);
+    if (!activeProjectId || !isDirty) return undefined;
+    const timer = window.setTimeout(() => {
+      saveProjectToDb();
+    }, 900);
     return () => window.clearTimeout(timer);
-  }, [saveFeedback]);
+  }, [activeProjectId, isDirty, saveProjectToDb]);
+
+  const handleBackToDashboard = useCallback(async () => {
+    if (useSchemaStore.getState().isDirty) {
+      await saveProjectToDb();
+    }
+    onBackToDashboard();
+  }, [saveProjectToDb, onBackToDashboard]);
 
   // Global klavye kısayolları: Ctrl/Cmd+Z, Ctrl/Cmd+Shift+Z, Ctrl/Cmd+S, Delete/Backspace
   useEffect(() => {
@@ -120,9 +129,15 @@ export function EditorPage() {
           onToggleInspector={() => setIsInspectorOpen((prev) => !prev)}
           onOpenSqlDrawer={() => setIsSqlDrawerOpen(true)}
           onOpenImportExport={() => setIsImportExportOpen(true)}
-          onSaveDraft={triggerSave}
-          saveStatusVisible={saveFeedback}
+          onSaveProject={triggerSave}
+          onBackToDashboard={handleBackToDashboard}
         />
+
+        {syncError ? (
+          <div className="border-b border-callout-danger-border/40 bg-callout-danger-bg px-4 py-2 text-xs text-callout-danger-text">
+            {syncError}
+          </div>
+        ) : null}
 
         <div className="flex min-h-0 flex-1 overflow-hidden">
           <LeftToolbar
@@ -159,48 +174,45 @@ export function EditorPage() {
           ) : null}
         </div>
 
-      {/* Tablo Silme Onay Modalı */}
-      <Modal
-        isOpen={Boolean(pendingDeleteTable)}
-        onClose={() => setPendingDeleteTable(null)}
-        title="Tabloyu Sil"
-        description="Bu işlem seçili tabloyu ve bağlı ilişkileri kaldırır (Ctrl+Z ile geri alınabilir)."
-        size="sm"
-        footer={
-          <>
-            <Button variant="secondary" onClick={() => setPendingDeleteTable(null)}>
-              İptal
-            </Button>
-            <Button variant="primary" onClick={handleConfirmDeleteTable}>
-              Evet, Tabloyu Sil
-            </Button>
-          </>
-        }
-      >
-        <Callout variant="danger" title="Silme Onayı">
-          <span className="font-mono font-semibold">{pendingDeleteTable?.name}</span> tablosu
-          {affectedRelationsCount > 0
-            ? ` ve bağlı ${affectedRelationsCount} ilişki`
-            : ''}{' '}
-          tuvalden kaldırılacak.
-        </Callout>
-      </Modal>
+        <Modal
+          isOpen={Boolean(pendingDeleteTable)}
+          onClose={() => setPendingDeleteTable(null)}
+          title="Tabloyu Sil"
+          description="Bu işlem seçili tabloyu ve bağlı ilişkileri kaldırır (Ctrl+Z ile geri alınabilir)."
+          size="sm"
+          footer={
+            <>
+              <Button variant="secondary" onClick={() => setPendingDeleteTable(null)}>
+                İptal
+              </Button>
+              <Button variant="primary" onClick={handleConfirmDeleteTable}>
+                Evet, Tabloyu Sil
+              </Button>
+            </>
+          }
+        >
+          <Callout variant="danger" title="Silme Onayı">
+            <span className="font-mono font-semibold">{pendingDeleteTable?.name}</span> tablosu
+            {affectedRelationsCount > 0
+              ? ` ve bağlı ${affectedRelationsCount} ilişki`
+              : ''}{' '}
+            tuvalden kaldırılacak.
+          </Callout>
+        </Modal>
 
-      {/* Canlı SQL Önizleme Çekmecesi */}
-      <SqlPreviewDrawer
-        isOpen={isSqlDrawerOpen}
-        onClose={() => setIsSqlDrawerOpen(false)}
-        onOpenDiagnostics={() => {
-          setInspectorTab('diagnostics');
-          setIsInspectorOpen(true);
-        }}
-      />
+        <SqlPreviewDrawer
+          isOpen={isSqlDrawerOpen}
+          onClose={() => setIsSqlDrawerOpen(false)}
+          onOpenDiagnostics={() => {
+            setInspectorTab('diagnostics');
+            setIsInspectorOpen(true);
+          }}
+        />
 
-      {/* JSON / SQL İçe ve Dışa Aktarma Modalı */}
-      <ImportExportModal
-        isOpen={isImportExportOpen}
-        onClose={() => setIsImportExportOpen(false)}
-      />
+        <ImportExportModal
+          isOpen={isImportExportOpen}
+          onClose={() => setIsImportExportOpen(false)}
+        />
       </div>
     </ReactFlowProvider>
   );

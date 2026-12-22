@@ -27,7 +27,7 @@ export function CanvasToolbar({ onEnsureInspectorOpen }) {
   const toggleMinimap = useSchemaStore((state) => state.toggleMinimap);
   const undo = useSchemaStore((state) => state.undo);
   const redo = useSchemaStore((state) => state.redo);
-  const resetToSampleSchema = useSchemaStore((state) => state.resetToSampleSchema);
+  const clearCanvas = useSchemaStore((state) => state.clearCanvas);
 
   const isDark = theme === 'dark';
 
@@ -167,12 +167,9 @@ export function CanvasToolbar({ onEnsureInspectorOpen }) {
 
       <button
         type="button"
-        onClick={() => {
-          resetToSampleSchema();
-          window.requestAnimationFrame(() => fitView({ duration: 250, padding: 0.2 }));
-        }}
-        title="Örnek şemaya sıfırla"
-        aria-label="Örnek şemaya sıfırla"
+        onClick={clearCanvas}
+        title="Tuvali temizle (Ctrl+Z ile geri alınabilir)"
+        aria-label="Tuvali temizle"
         className={`inline-flex h-8 w-8 items-center justify-center rounded-lg transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-relata-blue ${btnClass}`}
       >
         <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />

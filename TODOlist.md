@@ -66,8 +66,8 @@
 - [x] Auth endpoint'lerini yaz: `POST /api/auth/register`, `POST /api/auth/login`, `GET /api/auth/me`, `POST /api/auth/demo`
 - [x] Proje CRUD endpoint'lerini yaz: `GET/POST /api/projects`, `GET/PUT/DELETE /api/projects/:id`
 - [x] Express genel hata yakalayıcı (`errorHandler`), CORS ve temel rate limiting middleware'lerini ekle
-- [ ] Frontend'de Giriş/Kayıt sayfası + tek tıkla **"Demo Hesabı ile Devam Et"** butonunu ekle
-- [ ] Projelerim (Dashboard) ekranını yap: yeni proje aç, şablondan başlat, ara, sil
+- [x] Frontend'de Giriş/Kayıt sayfası + tek tıkla **"Demo Hesabı ile Devam Et"** butonunu ekle
+- [x] Projelerim (Dashboard) ekranını yap: yeni proje aç, şablondan başlat, ara, sil
 
 ---
 

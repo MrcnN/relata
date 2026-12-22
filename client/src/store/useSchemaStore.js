@@ -1,17 +1,15 @@
 import { create } from 'zustand';
+import { projectsApi } from '../services/apiClient.js';
 import { autoLayoutTables } from './autoLayout.js';
 import {
   cloneSchemaSnapshot,
   createColumn,
-  createInitialSchema,
   createTable,
   makeUniqueName,
 } from './schemaConstants.js';
 import {
-  loadDraftSchema,
   loadThemePreference,
   persistThemePreference,
-  saveDraftSchema,
 } from './schemaStorage.js';
 
 const MAX_HISTORY = 50;
@@ -21,29 +19,10 @@ function normalizeDialect(dialect) {
   return VALID_DIALECTS.has(dialect) ? dialect : 'tsql';
 }
 
-function readInitialState() {
-  const draft = loadDraftSchema();
+function readInitialTheme() {
   const initialTheme = loadThemePreference();
   persistThemePreference(initialTheme);
-
-  if (draft) {
-    return {
-      tables: draft.tables,
-      relations: draft.relations,
-      dialect: normalizeDialect(draft.dialect),
-      theme: initialTheme,
-      lastSavedAt: draft.updatedAt || null,
-    };
-  }
-
-  const starter = createInitialSchema();
-  return {
-    tables: starter.tables,
-    relations: starter.relations,
-    dialect: 'tsql',
-    theme: initialTheme,
-    lastSavedAt: null,
-  };
+  return initialTheme;
 }
 
 function pushHistory(state) {
@@ -60,19 +39,12 @@ function applyMutation(set, get, mutator) {
   const patch = mutator(state);
   if (!patch) return;
 
-  const nextTables = patch.tables ?? state.tables;
-  const nextRelations = patch.relations ?? state.relations;
-  const savedAt = saveDraftSchema({
-    tables: nextTables,
-    relations: nextRelations,
-    dialect: patch.dialect ?? state.dialect,
-  });
-
   set({
     ...patch,
     past,
     future: [],
-    lastSavedAt: savedAt || state.lastSavedAt,
+    isDirty: true,
+    syncError: '',
   });
 }
 
@@ -104,19 +76,62 @@ function syncOrphanFkFlags(tables, relations) {
   }));
 }
 
-const initial = readInitialState();
+const initialTheme = readInitialTheme();
 
 export const useSchemaStore = create((set, get) => ({
-  tables: initial.tables,
-  relations: initial.relations,
+  activeProjectId: null,
+  projectName: '',
+  projectDescription: '',
+  tables: [],
+  relations: [],
   selectedId: null,
   selectedType: null,
-  theme: initial.theme,
-  dialect: initial.dialect,
+  theme: initialTheme,
+  dialect: 'tsql',
   isMinimapOpen: true,
   past: [],
   future: [],
-  lastSavedAt: initial.lastSavedAt,
+  isDirty: false,
+  isSavingToDb: false,
+  syncError: '',
+  lastSavedAt: null,
+
+  loadProject: (project) => {
+    const schema = project?.schemaJson || { tables: [], relations: [] };
+    set({
+      activeProjectId: project.id,
+      projectName: project.name || 'Adsız Proje',
+      projectDescription: project.description || '',
+      tables: Array.isArray(schema.tables) ? schema.tables : [],
+      relations: Array.isArray(schema.relations) ? schema.relations : [],
+      dialect: normalizeDialect(project.dialect),
+      selectedId: null,
+      selectedType: null,
+      past: [],
+      future: [],
+      isDirty: false,
+      isSavingToDb: false,
+      syncError: '',
+      lastSavedAt: project.updatedAt || null,
+    });
+  },
+
+  clearActiveProject: () =>
+    set({
+      activeProjectId: null,
+      projectName: '',
+      projectDescription: '',
+      tables: [],
+      relations: [],
+      selectedId: null,
+      selectedType: null,
+      past: [],
+      future: [],
+      isDirty: false,
+      isSavingToDb: false,
+      syncError: '',
+      lastSavedAt: null,
+    }),
 
   setSelected: (selectedId, selectedType = null) => set({ selectedId, selectedType }),
   clearSelection: () => set({ selectedId: null, selectedType: null }),
@@ -129,24 +144,41 @@ export const useSchemaStore = create((set, get) => ({
 
   setDialect: (dialect) => {
     const normalized = normalizeDialect(dialect);
-    const { tables, relations } = get();
-    const savedAt = saveDraftSchema({ tables, relations, dialect: normalized });
-    set({ dialect: normalized, lastSavedAt: savedAt || get().lastSavedAt });
+    set({ dialect: normalized, isDirty: true, syncError: '' });
   },
 
   toggleMinimap: () => set((state) => ({ isMinimapOpen: !state.isMinimapOpen })),
 
-  saveDraftNow: () => {
-    const { tables, relations, dialect } = get();
-    const savedAt = saveDraftSchema({ tables, relations, dialect });
-    if (savedAt) {
-      set({ lastSavedAt: savedAt });
+  saveProjectToDb: async () => {
+    const { activeProjectId, projectName, projectDescription, tables, relations, dialect } = get();
+    if (!activeProjectId) return null;
+
+    set({ isSavingToDb: true, syncError: '' });
+    try {
+      const data = await projectsApi.update(activeProjectId, {
+        name: projectName,
+        description: projectDescription,
+        dialect,
+        schemaJson: { tables, relations },
+      });
+      set({
+        isSavingToDb: false,
+        isDirty: false,
+        syncError: '',
+        lastSavedAt: data.project?.updatedAt || new Date().toISOString(),
+      });
+      return data.project;
+    } catch (error) {
+      set({
+        isSavingToDb: false,
+        syncError: error.message || 'Değişiklikler SQL Server veritabanına kaydedilemedi.',
+      });
+      return null;
     }
-    return savedAt;
   },
 
   undo: () => {
-    const { past, future, tables, relations, dialect, selectedId, selectedType } = get();
+    const { past, future, tables, relations, selectedId, selectedType } = get();
     if (!past.length) return false;
 
     const previous = past[past.length - 1];
@@ -160,12 +192,6 @@ export const useSchemaStore = create((set, get) => ({
           ? previous.relations.some((r) => r.id === selectedId)
           : false;
 
-    const savedAt = saveDraftSchema({
-      tables: previous.tables,
-      relations: previous.relations,
-      dialect,
-    });
-
     set({
       tables: previous.tables,
       relations: previous.relations,
@@ -173,13 +199,13 @@ export const useSchemaStore = create((set, get) => ({
       future: nextFuture,
       selectedId: stillExists ? selectedId : null,
       selectedType: stillExists ? selectedType : null,
-      lastSavedAt: savedAt || get().lastSavedAt,
+      isDirty: true,
     });
     return true;
   },
 
   redo: () => {
-    const { past, future, tables, relations, dialect, selectedId, selectedType } = get();
+    const { past, future, tables, relations, selectedId, selectedType } = get();
     if (!future.length) return false;
 
     const next = future[0];
@@ -193,12 +219,6 @@ export const useSchemaStore = create((set, get) => ({
           ? next.relations.some((r) => r.id === selectedId)
           : false;
 
-    const savedAt = saveDraftSchema({
-      tables: next.tables,
-      relations: next.relations,
-      dialect,
-    });
-
     set({
       tables: next.tables,
       relations: next.relations,
@@ -206,7 +226,7 @@ export const useSchemaStore = create((set, get) => ({
       future: nextFuture,
       selectedId: stillExists ? selectedId : null,
       selectedType: stillExists ? selectedType : null,
-      lastSavedAt: savedAt || get().lastSavedAt,
+      isDirty: true,
     });
     return true;
   },
@@ -270,15 +290,10 @@ export const useSchemaStore = create((set, get) => ({
       ...state.past,
       cloneSchemaSnapshot(beforeTables, state.relations),
     ].slice(-MAX_HISTORY);
-    const savedAt = saveDraftSchema({
-      tables: state.tables,
-      relations: state.relations,
-      dialect: state.dialect,
-    });
     set({
       past: nextPast,
       future: [],
-      lastSavedAt: savedAt || state.lastSavedAt,
+      isDirty: true,
     });
   },
 
@@ -622,16 +637,13 @@ export const useSchemaStore = create((set, get) => ({
     }));
   },
 
-  resetToSampleSchema: () => {
-    applyMutation(set, get, () => {
-      const sample = createInitialSchema();
-      return {
-        tables: sample.tables,
-        relations: sample.relations,
-        selectedId: null,
-        selectedType: null,
-      };
-    });
+  clearCanvas: () => {
+    applyMutation(set, get, () => ({
+      tables: [],
+      relations: [],
+      selectedId: null,
+      selectedType: null,
+    }));
   },
 
   /**

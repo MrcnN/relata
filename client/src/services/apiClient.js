@@ -1,0 +1,86 @@
+const TOKEN_STORAGE_KEY = 'relata-auth-token';
+
+export class ApiError extends Error {
+  constructor(message, status, data = null) {
+    super(message);
+    this.name = 'ApiError';
+    this.status = status;
+    this.data = data;
+  }
+}
+
+export function getStoredToken() {
+  try {
+    return window.localStorage.getItem(TOKEN_STORAGE_KEY);
+  } catch (error) {
+    console.warn('Oturum belirteci okunamadı:', error);
+    return null;
+  }
+}
+
+export function setStoredToken(token) {
+  try {
+    if (token) {
+      window.localStorage.setItem(TOKEN_STORAGE_KEY, token);
+    } else {
+      window.localStorage.removeItem(TOKEN_STORAGE_KEY);
+    }
+  } catch (error) {
+    console.warn('Oturum belirteci kaydedilemedi:', error);
+  }
+}
+
+async function request(path, { method = 'GET', body, auth = true } = {}) {
+  const headers = { 'Content-Type': 'application/json' };
+  const token = auth ? getStoredToken() : null;
+  if (token) {
+    headers.Authorization = `Bearer ${token}`;
+  }
+
+  let response;
+  try {
+    response = await fetch(`/api${path}`, {
+      method,
+      headers,
+      body: body !== undefined ? JSON.stringify(body) : undefined,
+    });
+  } catch (error) {
+    console.error('API bağlantı hatası:', error);
+    throw new ApiError('Sunucuya bağlanılamadı. Backend servisinin çalıştığından emin olun.', 0);
+  }
+
+  let data = null;
+  try {
+    data = await response.json();
+  } catch {
+    data = null;
+  }
+
+  if (!response.ok) {
+    if (response.status === 401 && auth) {
+      setStoredToken(null);
+    }
+    const message = data?.message || `İstek başarısız oldu (${response.status}).`;
+    throw new ApiError(message, response.status, data);
+  }
+
+  return data;
+}
+
+export const authApi = {
+  register: (payload) => request('/auth/register', { method: 'POST', body: payload, auth: false }),
+  login: (payload) => request('/auth/login', { method: 'POST', body: payload, auth: false }),
+  demoLogin: () => request('/auth/demo', { method: 'POST', auth: false }),
+  me: () => request('/auth/me'),
+};
+
+export const projectsApi = {
+  list: (queryText = '') => {
+    const qs = queryText ? `?q=${encodeURIComponent(queryText)}` : '';
+    return request(`/projects${qs}`);
+  },
+  get: (id) => request(`/projects/${encodeURIComponent(id)}`),
+  create: (payload) => request('/projects', { method: 'POST', body: payload }),
+  update: (id, payload) => request(`/projects/${encodeURIComponent(id)}`, { method: 'PUT', body: payload }),
+  remove: (id) => request(`/projects/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+};
