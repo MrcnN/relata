@@ -18,7 +18,7 @@
 ---
 
 ## Faz 2: İnteraktif ER Canvas ve State Yönetimi
-- [ ] `@xyflow/react`, `zustand` ve `lucide-react` paketlerini kur
+- [x] `@xyflow/react`, `zustand` ve `lucide-react` paketlerini kur
 - [ ] Zustand şema store'unu yaz (`tables`, `relations`, `selectedId`, `theme`, `dialect`)
 - [ ] Undo / Redo geçmiş yığınını (history stack) ve `Ctrl+Z` / `Ctrl+Shift+Z` kısayollarını ekle
 - [ ] Özel `TableNode` bileşenini tasarla:

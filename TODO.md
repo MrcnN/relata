@@ -10,7 +10,7 @@
 | Faz | Kapsam | Durum |
 | --- | --- | --- |
 | Faz 1 | Proje İskeleti, Tasarım Sistemi ve Tema Altyapısı | Tamamlandı |
-| Faz 2 | İnteraktif ER Diyagram Canvas ve Tablo/İlişki Yönetimi | Planlandı |
+| Faz 2 | İnteraktif ER Diyagram Canvas ve Tablo/İlişki Yönetimi | Devam Ediyor |
 | Faz 3 | SQL Üretici (PostgreSQL/MySQL), Doğrulama Motoru ve JSON/SQL Import | Planlandı |
 | Faz 4 | Backend API, PostgreSQL Kalıcılık, Auth ve Demo Modu | Planlandı |
 | Faz 5 | Sürüm Geçmişi, Salt-Okunur Paylaşım, Testler ve Canlıya Alma | Planlandı |
