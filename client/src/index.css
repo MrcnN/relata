@@ -89,3 +89,13 @@
     linear-gradient(to bottom, var(--canvas-grid) 1px, transparent 1px);
   background-size: 24px 24px;
 }
+
+/* React Flow seçim ve tutamaç renk kuralları */
+.react-flow__selection {
+  background: rgba(37, 99, 235, 0.08);
+  border: 1px solid #2563eb;
+}
+
+.react-flow__edge-path {
+  transition: stroke 120ms ease;
+}

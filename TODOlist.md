@@ -20,19 +20,19 @@
 ## Faz 2: İnteraktif ER Canvas ve State Yönetimi
 - [x] `@xyflow/react`, `zustand` ve `lucide-react` paketlerini kur
 - [x] Zustand şema store'unu yaz (`tables`, `relations`, `selectedId`, `theme`, `dialect`)
-- [ ] Undo / Redo geçmiş yığınını (history stack) ve `Ctrl+Z` / `Ctrl+Shift+Z` kısayollarını ekle
-- [ ] Özel `TableNode` bileşenini tasarla:
-  - [ ] Lacivert (`#0a1128`) başlık, tablo adı ve satır sayısı/aksiyon menüsü
-  - [ ] Kolon listesi (PK/FK ikonları, kolon adı, veri tipi, nullable göstergesi)
-  - [ ] Sol ve sağ kolon bazlı bağlantı tutamaçları (source/target handles — mavi `#2563eb` vurgu)
-  - [ ] Seçili durumda mavi (`#2563eb`) kenarlık ve halka vurgusu
-- [ ] Özel `RelationEdge` bileşenini tasarla (`1:1`, `1:N`, `N:M` uç işaretleri ve etiketleri)
-- [ ] Sağ Inspector panelini yap:
-  - [ ] Tablo ekle / yeniden adlandır / sil (kırmızı tehlike butonu + onay) / renk vurgusu
-  - [ ] Kolon ekle / düzenle / sırala / sil (veri tipi seçici, PK, FK, UNIQUE, NOT NULL, DEFAULT)
-  - [ ] Seçili ilişki düzenleyici (kardinalite, `ON DELETE`, `ON UPDATE` kuralları)
-- [ ] `N:M` ilişkisinde tek tıkla otomatik ara tablo (junction table) oluşturma özelliğini ekle
-- [ ] Canvas araç çubuğunu ekle: Yeni Tablo, Otomatik Yerleşim (Auto-Layout), Yakınlaştır/Sığdır, Minimap aç/kapa
+- [x] Undo / Redo geçmiş yığınını (history stack) ve `Ctrl+Z` / `Ctrl+Shift+Z` kısayollarını ekle
+- [x] Özel `TableNode` bileşenini tasarla:
+  - [x] Lacivert (`#0a1128`) başlık, tablo adı ve satır sayısı/aksiyon menüsü
+  - [x] Kolon listesi (PK/FK ikonları, kolon adı, veri tipi, nullable göstergesi)
+  - [x] Sol ve sağ kolon bazlı bağlantı tutamaçları (source/target handles — mavi `#2563eb` vurgu)
+  - [x] Seçili durumda mavi (`#2563eb`) kenarlık ve halka vurgusu
+- [x] Özel `RelationEdge` bileşenini tasarla (`1:1`, `1:N`, `N:M` uç işaretleri ve etiketleri)
+- [x] Sağ Inspector panelini yap:
+  - [x] Tablo ekle / yeniden adlandır / sil (kırmızı tehlike butonu + onay) / renk vurgusu
+  - [x] Kolon ekle / düzenle / sırala / sil (veri tipi seçici, PK, FK, UNIQUE, NOT NULL, DEFAULT)
+  - [x] Seçili ilişki düzenleyici (kardinalite, `ON DELETE`, `ON UPDATE` kuralları)
+- [x] `N:M` ilişkisinde tek tıkla otomatik ara tablo (junction table) oluşturma özelliğini ekle
+- [x] Canvas araç çubuğunu ekle: Yeni Tablo, Otomatik Yerleşim (Auto-Layout), Yakınlaştır/Sığdır, Minimap aç/kapa
 - [x] Sayfa yenilenince veri kaybını önlemek için `localStorage` taslak kaydını bağla
 
 ---

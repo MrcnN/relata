@@ -1,25 +1,22 @@
-import { Code2, Database, Moon, PanelRight, Save, Sparkles, Sun } from 'lucide-react';
+import { Check, Code2, Database, Moon, PanelRight, Save, Sun } from 'lucide-react';
+import { useSchemaStore } from '../../store/useSchemaStore.js';
 import { Badge, Button } from '../ui/index.js';
 
 /**
  * Uygulama üst gezinme çubuğu (#0a1128).
- * @param {object} props
- * @param {'light'|'dark'} props.canvasTheme
- * @param {() => void} props.onToggleTheme
- * @param {boolean} props.isInspectorOpen
- * @param {() => void} props.onToggleInspector
- * @param {() => void} props.onOpenSqlDrawer
- * @param {() => void} props.onOpenDesignModal
  */
 export function Navbar({
-  canvasTheme,
-  onToggleTheme,
   isInspectorOpen,
   onToggleInspector,
   onOpenSqlDrawer,
-  onOpenDesignModal,
+  onSaveDraft,
+  saveStatusVisible,
 }) {
-  const isDarkCanvas = canvasTheme === 'dark';
+  const theme = useSchemaStore((state) => state.theme);
+  const dialect = useSchemaStore((state) => state.dialect);
+  const toggleTheme = useSchemaStore((state) => state.toggleTheme);
+
+  const isDarkCanvas = theme === 'dark';
 
   return (
     <header className="flex h-14 shrink-0 items-center justify-between border-b border-relata-dark-grid/60 bg-relata-navy px-4 text-relata-white">
@@ -41,25 +38,33 @@ export function Navbar({
 
         <div className="hidden h-5 w-px bg-relata-dark-grid/60 lg:block" aria-hidden="true" />
 
-        <div className="hidden items-center gap-1.5 whitespace-nowrap lg:flex">
-          <Badge variant="eyebrow">PostgreSQL</Badge>
-          <span className="text-xs text-relata-white/65">Faz 1 Kabuk</span>
+        <div className="hidden items-center gap-2 whitespace-nowrap lg:flex">
+          <Badge variant="eyebrow">{dialect === 'mysql' ? 'MySQL' : 'PostgreSQL'}</Badge>
+          {saveStatusVisible ? (
+            <span className="inline-flex items-center gap-1 text-xs text-callout-tip-bg">
+              <Check className="h-3.5 w-3.5 text-callout-tip-border" aria-hidden="true" />
+              <span>Taslak kaydedildi</span>
+            </span>
+          ) : (
+            <span className="text-xs text-relata-white/65">Otomatik Taslak Kaydı</span>
+          )}
         </div>
       </div>
 
       <div className="flex shrink-0 items-center gap-2">
         <button
           type="button"
-          onClick={onOpenDesignModal}
+          onClick={onSaveDraft}
+          title="Taslağı Kaydet (Ctrl+S)"
           className="hidden h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md border border-relata-dark-grid bg-relata-dark-canvas px-2.5 text-xs font-medium text-relata-white/90 transition-colors hover:border-relata-blue hover:text-relata-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-relata-blue md:inline-flex"
         >
-          <Sparkles className="h-3.5 w-3.5 text-relata-eyebrow" aria-hidden="true" />
-          <span>UI Önizleme</span>
+          <Save className="h-3.5 w-3.5 text-relata-eyebrow" aria-hidden="true" />
+          <span>Kaydet</span>
         </button>
 
         <button
           type="button"
-          onClick={onToggleTheme}
+          onClick={toggleTheme}
           aria-pressed={isDarkCanvas}
           title={isDarkCanvas ? 'Açık canvas temasına geç' : 'Koyu canvas temasına geç'}
           className="inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md border border-relata-dark-grid bg-relata-dark-canvas px-2.5 text-xs font-medium text-relata-white transition-colors hover:border-relata-blue focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-relata-blue"
@@ -108,7 +113,6 @@ export function Navbar({
           onClick={onOpenSqlDrawer}
           className="shrink-0 focus-visible:ring-offset-relata-navy"
         >
-          <Save className="h-3.5 w-3.5" aria-hidden="true" />
           <span>SQL Dışa Aktar</span>
         </Button>
       </div>

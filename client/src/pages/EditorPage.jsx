@@ -1,102 +1,201 @@
-import { useEffect, useState } from 'react';
-import { Copy, Download, Trash2 } from 'lucide-react';
-import { CanvasWorkspace } from '../components/layout/CanvasWorkspace.jsx';
+import { ReactFlowProvider } from '@xyflow/react';
+import { Copy, Download } from 'lucide-react';
+import { useCallback, useEffect, useState } from 'react';
+import { DiagramCanvas } from '../components/canvas/DiagramCanvas.jsx';
 import { InspectorPanel } from '../components/layout/InspectorPanel.jsx';
 import { LeftToolbar } from '../components/layout/LeftToolbar.jsx';
 import { Navbar } from '../components/layout/Navbar.jsx';
-import { Badge, Button, Callout, Drawer, Modal } from '../components/ui/index.js';
+import { Button, Callout, Drawer, Modal } from '../components/ui/index.js';
+import { useSchemaStore } from '../store/useSchemaStore.js';
 
-const THEME_STORAGE_KEY = 'relata-canvas-theme';
-
-function readInitialTheme() {
-  try {
-    const saved = window.localStorage.getItem(THEME_STORAGE_KEY);
-    return saved === 'dark' ? 'dark' : 'light';
-  } catch (error) {
-    console.warn('Tema tercihi okunamadı, varsayılan açık tema kullanılıyor:', error);
-    return 'light';
-  }
-}
-
-function persistTheme(theme) {
-  try {
-    window.localStorage.setItem(THEME_STORAGE_KEY, theme);
-  } catch (error) {
-    console.warn('Tema tercihi kaydedilemedi:', error);
-  }
+function isEditableElement(target) {
+  if (!target || !(target instanceof HTMLElement)) return false;
+  const tag = target.tagName;
+  return (
+    tag === 'INPUT' ||
+    tag === 'TEXTAREA' ||
+    tag === 'SELECT' ||
+    target.isContentEditable
+  );
 }
 
 /**
- * Relata editör kabuğu: Navbar (#0a1128), sol araç çubuğu, tema destekli tuval ve sağ Inspector.
+ * Relata ana ER Diyagram editör sayfası.
  */
 export function EditorPage() {
-  const [canvasTheme, setCanvasTheme] = useState(readInitialTheme);
-  const [activeTool, setActiveTool] = useState('select');
   const [inspectorTab, setInspectorTab] = useState('properties');
   const [isInspectorOpen, setIsInspectorOpen] = useState(true);
   const [isSqlDrawerOpen, setIsSqlDrawerOpen] = useState(false);
-  const [isDesignModalOpen, setIsDesignModalOpen] = useState(false);
-  const [sqlDialect, setSqlDialect] = useState('postgres');
+  const [pendingDeleteTable, setPendingDeleteTable] = useState(null);
+  const [saveFeedback, setSaveFeedback] = useState(false);
+
+  const dialect = useSchemaStore((state) => state.dialect);
+  const relations = useSchemaStore((state) => state.relations);
+  const setDialect = useSchemaStore((state) => state.setDialect);
+  const addTable = useSchemaStore((state) => state.addTable);
+  const applyAutoLayout = useSchemaStore((state) => state.applyAutoLayout);
+  const deleteTable = useSchemaStore((state) => state.deleteTable);
+  const saveDraftNow = useSchemaStore((state) => state.saveDraftNow);
+
+  const triggerSave = useCallback(() => {
+    const saved = saveDraftNow();
+    if (saved) {
+      setSaveFeedback(true);
+    }
+  }, [saveDraftNow]);
 
   useEffect(() => {
-    document.documentElement.setAttribute('data-canvas-theme', canvasTheme);
-    persistTheme(canvasTheme);
-  }, [canvasTheme]);
+    if (!saveFeedback) return undefined;
+    const timer = window.setTimeout(() => setSaveFeedback(false), 2000);
+    return () => window.clearTimeout(timer);
+  }, [saveFeedback]);
 
-  const handleToggleTheme = () => {
-    setCanvasTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));
+  // Global klavye kısayolları: Ctrl/Cmd+Z, Ctrl/Cmd+Shift+Z, Ctrl/Cmd+S, Delete/Backspace
+  useEffect(() => {
+    const handleKeyDown = (event) => {
+      const mod = event.ctrlKey || event.metaKey;
+
+      if (mod && event.key.toLowerCase() === 's') {
+        event.preventDefault();
+        triggerSave();
+        return;
+      }
+
+      if (isEditableElement(event.target)) return;
+
+      if (mod && event.key.toLowerCase() === 'z') {
+        event.preventDefault();
+        if (event.shiftKey) {
+          useSchemaStore.getState().redo();
+        } else {
+          useSchemaStore.getState().undo();
+        }
+        return;
+      }
+
+      if (mod && event.key.toLowerCase() === 'y') {
+        event.preventDefault();
+        useSchemaStore.getState().redo();
+        return;
+      }
+
+      if (event.key === 'Delete' || event.key === 'Backspace') {
+        const state = useSchemaStore.getState();
+        if (!state.selectedId) return;
+        event.preventDefault();
+
+        if (state.selectedType === 'relation') {
+          state.deleteRelation(state.selectedId);
+        } else if (state.selectedType === 'table') {
+          const targetTable = state.tables.find((t) => t.id === state.selectedId);
+          if (targetTable) {
+            setPendingDeleteTable(targetTable);
+          }
+        }
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [triggerSave]);
+
+  const handleConfirmDeleteTable = () => {
+    if (!pendingDeleteTable) return;
+    deleteTable(pendingDeleteTable.id);
+    setPendingDeleteTable(null);
   };
 
-  const handleOpenDiagnostics = () => {
-    setInspectorTab('diagnostics');
-    setIsInspectorOpen(true);
-  };
+  const affectedRelationsCount = pendingDeleteTable
+    ? relations.filter(
+        (r) =>
+          r.sourceTableId === pendingDeleteTable.id || r.targetTableId === pendingDeleteTable.id
+      ).length
+    : 0;
 
   const sampleSql =
-    sqlDialect === 'postgres'
-      ? `-- Faz 3 motoru bağlandığında tuvalden canlı üretilecek\nCREATE TABLE "users" (\n  "id" UUID PRIMARY KEY,\n  "email" VARCHAR(255) NOT NULL UNIQUE,\n  "created_at" TIMESTAMPTZ NOT NULL DEFAULT NOW()\n);`
-      : `-- Faz 3 motoru bağlandığında tuvalden canlı üretilecek\nCREATE TABLE \`users\` (\n  \`id\` CHAR(36) PRIMARY KEY,\n  \`email\` VARCHAR(255) NOT NULL UNIQUE,\n  \`created_at\` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP\n);`;
+    dialect === 'postgres'
+      ? `-- Faz 3 motoru bağlandığında tuvaldeki tüm tablolardan canlı üretilecek\nCREATE TABLE "users" (\n  "id" UUID PRIMARY KEY,\n  "email" VARCHAR(255) NOT NULL UNIQUE,\n  "created_at" TIMESTAMPTZ NOT NULL DEFAULT NOW()\n);`
+      : `-- Faz 3 motoru bağlandığında tuvaldeki tüm tablolardan canlı üretilecek\nCREATE TABLE \`users\` (\n  \`id\` CHAR(36) PRIMARY KEY,\n  \`email\` VARCHAR(255) NOT NULL UNIQUE,\n  \`created_at\` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP\n);`;
 
   return (
     <div className="flex h-screen flex-col overflow-hidden bg-relata-surface-canvas text-relata-text-body">
       <Navbar
-        canvasTheme={canvasTheme}
-        onToggleTheme={handleToggleTheme}
         isInspectorOpen={isInspectorOpen}
         onToggleInspector={() => setIsInspectorOpen((prev) => !prev)}
         onOpenSqlDrawer={() => setIsSqlDrawerOpen(true)}
-        onOpenDesignModal={() => setIsDesignModalOpen(true)}
+        onSaveDraft={triggerSave}
+        saveStatusVisible={saveFeedback}
       />
 
       <div className="flex min-h-0 flex-1 overflow-hidden">
         <LeftToolbar
-          activeTool={activeTool}
-          onSelectTool={setActiveTool}
+          onSelectMode={() => setIsInspectorOpen(true)}
+          onAddTable={() => {
+            addTable();
+            setInspectorTab('properties');
+            setIsInspectorOpen(true);
+          }}
+          onAutoLayout={applyAutoLayout}
           onOpenSqlDrawer={() => setIsSqlDrawerOpen(true)}
-          onOpenDiagnostics={handleOpenDiagnostics}
+          onOpenDiagnostics={() => {
+            setInspectorTab('diagnostics');
+            setIsInspectorOpen(true);
+          }}
         />
 
-        <CanvasWorkspace
-          canvasTheme={canvasTheme}
-          onToggleTheme={handleToggleTheme}
-          onOpenDesignModal={() => setIsDesignModalOpen(true)}
-          onOpenSqlDrawer={() => setIsSqlDrawerOpen(true)}
-        />
+        <ReactFlowProvider>
+          <DiagramCanvas
+            onRequestDeleteTable={(table) => setPendingDeleteTable(table)}
+            onOpenInspector={() => {
+              setInspectorTab('properties');
+              setIsInspectorOpen(true);
+            }}
+          />
+        </ReactFlowProvider>
 
         {isInspectorOpen ? (
           <InspectorPanel
             activeTab={inspectorTab}
             onChangeTab={setInspectorTab}
             onClose={() => setIsInspectorOpen(false)}
+            onRequestDeleteTable={(table) => setPendingDeleteTable(table)}
           />
         ) : null}
       </div>
 
+      {/* Tablo Silme Onay Modalı */}
+      <Modal
+        isOpen={Boolean(pendingDeleteTable)}
+        onClose={() => setPendingDeleteTable(null)}
+        title="Tabloyu Sil"
+        description="Bu işlem seçili tabloyu ve bağlı ilişkileri kaldırır (Ctrl+Z ile geri alınabilir)."
+        size="sm"
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setPendingDeleteTable(null)}>
+              İptal
+            </Button>
+            <Button variant="primary" onClick={handleConfirmDeleteTable}>
+              Evet, Tabloyu Sil
+            </Button>
+          </>
+        }
+      >
+        <Callout variant="danger" title="Silme Onayı">
+          <span className="font-mono font-semibold">{pendingDeleteTable?.name}</span> tablosu
+          {affectedRelationsCount > 0
+            ? ` ve bağlı ${affectedRelationsCount} ilişki`
+            : ''}{' '}
+          tuvalden kaldırılacak.
+        </Callout>
+      </Modal>
+
+      {/* SQL Önizleme Çekmecesi */}
       <Drawer
         isOpen={isSqlDrawerOpen}
         onClose={() => setIsSqlDrawerOpen(false)}
         eyebrow="Canlı SQL Çıktısı"
-        title="DDL Önizleme (Taslak Kabuk)"
+        title="DDL Önizleme (Faz 3 Hazırlığı)"
         headerTone="navy"
         footer={
           <>
@@ -119,13 +218,13 @@ export function EditorPage() {
             {[
               { id: 'postgres', label: 'PostgreSQL' },
               { id: 'mysql', label: 'MySQL' },
-            ].map((dialect) => {
-              const isSelected = sqlDialect === dialect.id;
+            ].map((item) => {
+              const isSelected = dialect === item.id;
               return (
                 <button
-                  key={dialect.id}
+                  key={item.id}
                   type="button"
-                  onClick={() => setSqlDialect(dialect.id)}
+                  onClick={() => setDialect(item.id)}
                   className={[
                     'rounded-md px-3 py-1.5 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-relata-blue',
                     isSelected
@@ -133,14 +232,14 @@ export function EditorPage() {
                       : 'text-relata-text-secondary hover:text-relata-text-primary',
                   ].join(' ')}
                 >
-                  {dialect.label}
+                  {item.label}
                 </button>
               );
             })}
           </div>
 
-          <Callout variant="info" title="Önizleme Modu">
-            Gerçek diyagram tablolarından otomatik SQL üretimi Faz 3&apos;te bu çekmeceye bağlanacaktır.
+          <Callout variant="info" title="Motor Faz 3'te Bağlanıyor">
+            Tuvaldeki tablo ve ilişkilerden tam DDL üretimi bir sonraki fazda eklenecektir.
           </Callout>
 
           <pre className="overflow-x-auto rounded-lg border border-relata-dark-grid bg-relata-navy p-4 font-mono text-xs leading-relaxed text-relata-white">
@@ -148,59 +247,6 @@ export function EditorPage() {
           </pre>
         </div>
       </Drawer>
-
-      <Modal
-        isOpen={isDesignModalOpen}
-        onClose={() => setIsDesignModalOpen(false)}
-        title="Relata Tasarım Sistemi Önizlemesi"
-        description="Faz 1 temel UI bileşenleri ve renk paleti doğrulaması"
-        size="lg"
-        footer={
-          <Button variant="primary" onClick={() => setIsDesignModalOpen(false)}>
-            Tamam
-          </Button>
-        }
-      >
-        <div className="space-y-5">
-          <div>
-            <h3 className="text-xs font-semibold uppercase tracking-wider text-relata-text-secondary">
-              Buton Varyantları
-            </h3>
-            <div className="mt-2 flex flex-wrap items-center gap-2">
-              <Button variant="primary">Birincil CTA</Button>
-              <Button variant="secondary">İkincil</Button>
-              <Button variant="ghost">Hayalet</Button>
-              <Button variant="danger">
-                <Trash2 className="h-4 w-4" aria-hidden="true" />
-                <span>Tehlike (Sil)</span>
-              </Button>
-            </div>
-          </div>
-
-          <div>
-            <h3 className="text-xs font-semibold uppercase tracking-wider text-relata-text-secondary">
-              Kısıt ve Durum Rozetleri
-            </h3>
-            <div className="mt-2 flex flex-wrap items-center gap-2">
-              <Badge variant="pk" />
-              <Badge variant="fk" />
-              <Badge variant="unique" />
-              <Badge variant="notNull" />
-              <Badge variant="eyebrow">Üst Etiket</Badge>
-            </div>
-          </div>
-
-          <div className="space-y-2">
-            <h3 className="text-xs font-semibold uppercase tracking-wider text-relata-text-secondary">
-              4 Semantik Bilgi Kutusu (Callout)
-            </h3>
-            <Callout variant="info">Bilgi mesajı — etkileşim ve açıklayıcı notlar (#2563eb).</Callout>
-            <Callout variant="tip">Performans ipucu — indeks ve şema önerileri (#16a34a).</Callout>
-            <Callout variant="warning">Uyarı — eksik PK veya tip uyumsuzluğu (#d97706).</Callout>
-            <Callout variant="danger">Kritik hata — SQL üretimini bloklayan durumlar (#dc2626).</Callout>
-          </div>
-        </div>
-      </Modal>
     </div>
   );
 }
