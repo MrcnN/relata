@@ -278,6 +278,16 @@ export function TableEditor({ table, onRequestDelete }) {
                             }
                           />
                           <ColumnFlagToggle
+                            label="INDEX"
+                            active={Boolean(col.isIndexed)}
+                            activeClass="border-callout-info-border bg-callout-info-bg text-callout-info-text"
+                            onClick={() =>
+                              updateColumn(table.id, col.id, {
+                                isIndexed: !col.isIndexed,
+                              })
+                            }
+                          />
+                          <ColumnFlagToggle
                             label="AUTO INC"
                             active={Boolean(col.isAutoIncrement)}
                             activeClass="border-relata-dark-grid bg-relata-dark-canvas text-relata-white"

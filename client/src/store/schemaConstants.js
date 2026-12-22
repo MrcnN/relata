@@ -60,6 +60,7 @@ export function createColumn(overrides = {}) {
     isFk: false,
     isUnique: false,
     isNotNull: false,
+    isIndexed: false,
     isAutoIncrement: false,
     defaultValue: '',
     ...overrides,
