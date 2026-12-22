@@ -50,7 +50,7 @@
   - [x] `info` (not): Tablo/ilişki istatistikleri ve N:M ara tablo bilgisi
 - [x] Canlı SQL Önizleme panelini (Drawer/Modal) yap: diyalekt sekmesi, syntax renklendirme, tek tıkla kopyala, `.sql` indir
 - [x] Şema Doğrulama panelini 4 semantik `Callout` stiliyle arayüze bağla; hataya tıklayınca ilgili tabloya odaklan (zoom-to-node)
-- [ ] JSON olarak şema dışa aktarma (`.json`) ve içe aktarma (import + şema doğrulama) özelliğini ekle
+- [x] JSON olarak şema dışa aktarma (`.json`) ve içe aktarma (import + şema doğrulama) özelliğini ekle
 - [x] Temel `CREATE TABLE` SQL metnini okuyup canvas'a çizen `/client/src/engine/sqlParser.js` modülünü yaz
 - [x] Vitest kur ve `sqlGenerator`, `schemaValidator`, `sqlParser` için birim testlerini yaz
 

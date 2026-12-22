@@ -1,4 +1,4 @@
-import { Check, Code2, Database, Moon, PanelRight, Save, Sun } from 'lucide-react';
+import { Check, Code2, Database, FolderInput, Moon, PanelRight, Save, Sun } from 'lucide-react';
 import { useSchemaStore } from '../../store/useSchemaStore.js';
 import { Badge, Button } from '../ui/index.js';
 
@@ -9,6 +9,7 @@ export function Navbar({
   isInspectorOpen,
   onToggleInspector,
   onOpenSqlDrawer,
+  onOpenImportExport,
   onSaveDraft,
   saveStatusVisible,
 }) {
@@ -52,6 +53,16 @@ export function Navbar({
       </div>
 
       <div className="flex shrink-0 items-center gap-2">
+        <button
+          type="button"
+          onClick={onOpenImportExport}
+          title="JSON / SQL İçe veya Dışa Aktar"
+          className="hidden h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md border border-relata-dark-grid bg-relata-dark-canvas px-2.5 text-xs font-medium text-relata-white/90 transition-colors hover:border-relata-blue hover:text-relata-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-relata-blue md:inline-flex"
+        >
+          <FolderInput className="h-3.5 w-3.5 text-relata-eyebrow" aria-hidden="true" />
+          <span>İçe / Dışa Aktar</span>
+        </button>
+
         <button
           type="button"
           onClick={onSaveDraft}

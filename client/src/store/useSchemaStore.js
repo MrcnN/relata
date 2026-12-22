@@ -628,4 +628,80 @@ export const useSchemaStore = create((set, get) => ({
       };
     });
   },
+
+  /**
+   * JSON veya SQL içe aktarılan şemayı mevcut tuvalin üzerine yazar veya mevcut tablolarla birleştirir.
+   * İşlem Undo geçmişine kaydedildiği için Ctrl+Z ile geri alınabilir.
+   */
+  importSchema: ({ tables: incomingTables, relations: incomingRelations = [], dialect, mode = 'replace' }) => {
+    applyMutation(set, get, (state) => {
+      if (mode !== 'merge' || state.tables.length === 0) {
+        return {
+          tables: incomingTables,
+          relations: incomingRelations,
+          dialect: dialect === 'mysql' ? 'mysql' : dialect === 'postgres' ? 'postgres' : state.dialect,
+          selectedId: incomingTables[0]?.id || null,
+          selectedType: incomingTables[0] ? 'table' : null,
+        };
+      }
+
+      const existingNames = state.tables.map((t) => t.name);
+      const maxExistingY = state.tables.reduce((max, t) => Math.max(max, t.position?.y || 0), 0);
+      const minIncomingY = incomingTables.reduce(
+        (min, t) => Math.min(min, t.position?.y ?? 0),
+        Infinity
+      );
+      const yShift = maxExistingY + 280 - (Number.isFinite(minIncomingY) ? minIncomingY : 0);
+
+      const tableIdMap = new Map();
+      const colIdMap = new Map();
+
+      const clonedTables = incomingTables.map((table) => {
+        const newTableId = crypto.randomUUID();
+        tableIdMap.set(table.id, newTableId);
+        const uniqueName = makeUniqueName(table.name || 'tablo', existingNames);
+        existingNames.push(uniqueName);
+
+        return {
+          ...table,
+          id: newTableId,
+          name: uniqueName,
+          position: {
+            x: table.position?.x ?? 80,
+            y: Math.round((table.position?.y ?? 80) + yShift),
+          },
+          columns: (table.columns || []).map((col) => {
+            const newColId = crypto.randomUUID();
+            colIdMap.set(`${table.id}:${col.id}`, newColId);
+            return { ...col, id: newColId };
+          }),
+        };
+      });
+
+      const clonedRelations = incomingRelations
+        .map((rel) => {
+          const sourceTableId = tableIdMap.get(rel.sourceTableId);
+          const targetTableId = tableIdMap.get(rel.targetTableId);
+          const sourceColumnId = colIdMap.get(`${rel.sourceTableId}:${rel.sourceColumnId}`);
+          const targetColumnId = colIdMap.get(`${rel.targetTableId}:${rel.targetColumnId}`);
+          if (!sourceTableId || !targetTableId || !sourceColumnId || !targetColumnId) return null;
+          return {
+            ...rel,
+            id: crypto.randomUUID(),
+            sourceTableId,
+            sourceColumnId,
+            targetTableId,
+            targetColumnId,
+          };
+        })
+        .filter(Boolean);
+
+      return {
+        tables: [...state.tables, ...clonedTables],
+        relations: [...state.relations, ...clonedRelations],
+        selectedId: clonedTables[0]?.id || state.selectedId,
+        selectedType: clonedTables[0] ? 'table' : state.selectedType,
+      };
+    });
+  },
 }));

@@ -4,6 +4,7 @@ import { DiagramCanvas } from '../components/canvas/DiagramCanvas.jsx';
 import { InspectorPanel } from '../components/layout/InspectorPanel.jsx';
 import { LeftToolbar } from '../components/layout/LeftToolbar.jsx';
 import { Navbar } from '../components/layout/Navbar.jsx';
+import { ImportExportModal } from '../components/sql/ImportExportModal.jsx';
 import { SqlPreviewDrawer } from '../components/sql/SqlPreviewDrawer.jsx';
 import { Button, Callout, Modal } from '../components/ui/index.js';
 import { useSchemaStore } from '../store/useSchemaStore.js';
@@ -26,6 +27,7 @@ export function EditorPage() {
   const [inspectorTab, setInspectorTab] = useState('properties');
   const [isInspectorOpen, setIsInspectorOpen] = useState(true);
   const [isSqlDrawerOpen, setIsSqlDrawerOpen] = useState(false);
+  const [isImportExportOpen, setIsImportExportOpen] = useState(false);
   const [pendingDeleteTable, setPendingDeleteTable] = useState(null);
   const [saveFeedback, setSaveFeedback] = useState(false);
 
@@ -111,16 +113,17 @@ export function EditorPage() {
     : 0;
 
   return (
-    <div className="flex h-screen flex-col overflow-hidden bg-relata-surface-canvas text-relata-text-body">
-      <Navbar
-        isInspectorOpen={isInspectorOpen}
-        onToggleInspector={() => setIsInspectorOpen((prev) => !prev)}
-        onOpenSqlDrawer={() => setIsSqlDrawerOpen(true)}
-        onSaveDraft={triggerSave}
-        saveStatusVisible={saveFeedback}
-      />
+    <ReactFlowProvider>
+      <div className="flex h-screen flex-col overflow-hidden bg-relata-surface-canvas text-relata-text-body">
+        <Navbar
+          isInspectorOpen={isInspectorOpen}
+          onToggleInspector={() => setIsInspectorOpen((prev) => !prev)}
+          onOpenSqlDrawer={() => setIsSqlDrawerOpen(true)}
+          onOpenImportExport={() => setIsImportExportOpen(true)}
+          onSaveDraft={triggerSave}
+          saveStatusVisible={saveFeedback}
+        />
 
-      <ReactFlowProvider>
         <div className="flex min-h-0 flex-1 overflow-hidden">
           <LeftToolbar
             onSelectMode={() => setIsInspectorOpen(true)}
@@ -130,6 +133,7 @@ export function EditorPage() {
               setIsInspectorOpen(true);
             }}
             onAutoLayout={applyAutoLayout}
+            onOpenImportExport={() => setIsImportExportOpen(true)}
             onOpenSqlDrawer={() => setIsSqlDrawerOpen(true)}
             onOpenDiagnostics={() => {
               setInspectorTab('diagnostics');
@@ -154,7 +158,6 @@ export function EditorPage() {
             />
           ) : null}
         </div>
-      </ReactFlowProvider>
 
       {/* Tablo Silme Onay Modalı */}
       <Modal
@@ -192,6 +195,13 @@ export function EditorPage() {
           setIsInspectorOpen(true);
         }}
       />
-    </div>
+
+      {/* JSON / SQL İçe ve Dışa Aktarma Modalı */}
+      <ImportExportModal
+        isOpen={isImportExportOpen}
+        onClose={() => setIsImportExportOpen(false)}
+      />
+      </div>
+    </ReactFlowProvider>
   );
 }

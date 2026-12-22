@@ -1,5 +1,6 @@
 import {
   FileCode2,
+  FolderInput,
   GitBranch,
   LayoutGrid,
   MousePointer2,
@@ -9,11 +10,12 @@ import {
 
 /**
  * Sol dikey araç çubuğu (#0a1128).
- * Tablo ekleme, otomatik yerleşim, doğrulama ve SQL çekmecesi kısayolları içerir.
+ * Tablo ekleme, otomatik yerleşim, içe/dışa aktarma, doğrulama ve SQL çekmecesi kısayolları içerir.
  */
 export function LeftToolbar({
   onAddTable,
   onAutoLayout,
+  onOpenImportExport,
   onOpenSqlDrawer,
   onOpenDiagnostics,
   onSelectMode,
@@ -63,6 +65,16 @@ export function LeftToolbar({
       </nav>
 
       <div className="flex flex-col items-center gap-2 border-t border-relata-dark-grid/60 pt-3">
+        <button
+          type="button"
+          onClick={onOpenImportExport}
+          title="JSON / SQL İçe veya Dışa Aktar"
+          aria-label="JSON / SQL İçe veya Dışa Aktar"
+          className="flex h-9 w-9 items-center justify-center rounded-lg border border-transparent text-relata-white/80 transition-colors hover:border-relata-dark-grid hover:bg-relata-dark-canvas hover:text-relata-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-relata-blue"
+        >
+          <FolderInput className="h-4 w-4" aria-hidden="true" />
+        </button>
+
         <button
           type="button"
           onClick={onOpenDiagnostics}
