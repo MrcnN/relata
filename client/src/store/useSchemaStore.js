@@ -1,0 +1,631 @@
+import { create } from 'zustand';
+import { autoLayoutTables } from './autoLayout.js';
+import {
+  cloneSchemaSnapshot,
+  createColumn,
+  createInitialSchema,
+  createTable,
+  makeUniqueName,
+} from './schemaConstants.js';
+import {
+  loadDraftSchema,
+  loadThemePreference,
+  persistThemePreference,
+  saveDraftSchema,
+} from './schemaStorage.js';
+
+const MAX_HISTORY = 50;
+
+function readInitialState() {
+  const draft = loadDraftSchema();
+  const initialTheme = loadThemePreference();
+  persistThemePreference(initialTheme);
+
+  if (draft) {
+    return {
+      tables: draft.tables,
+      relations: draft.relations,
+      dialect: draft.dialect === 'mysql' ? 'mysql' : 'postgres',
+      theme: initialTheme,
+      lastSavedAt: draft.updatedAt || null,
+    };
+  }
+
+  const starter = createInitialSchema();
+  return {
+    tables: starter.tables,
+    relations: starter.relations,
+    dialect: 'postgres',
+    theme: initialTheme,
+    lastSavedAt: null,
+  };
+}
+
+function pushHistory(state) {
+  const nextPast = [...state.past, cloneSchemaSnapshot(state.tables, state.relations)];
+  if (nextPast.length > MAX_HISTORY) {
+    nextPast.shift();
+  }
+  return nextPast;
+}
+
+function applyMutation(set, get, mutator) {
+  const state = get();
+  const past = pushHistory(state);
+  const patch = mutator(state);
+  if (!patch) return;
+
+  const nextTables = patch.tables ?? state.tables;
+  const nextRelations = patch.relations ?? state.relations;
+  const savedAt = saveDraftSchema({
+    tables: nextTables,
+    relations: nextRelations,
+    dialect: patch.dialect ?? state.dialect,
+  });
+
+  set({
+    ...patch,
+    past,
+    future: [],
+    lastSavedAt: savedAt || state.lastSavedAt,
+  });
+}
+
+function findColumn(tables, tableId, columnId) {
+  const table = tables.find((t) => t.id === tableId);
+  if (!table) return { table: null, column: null };
+  const column = table.columns.find((c) => c.id === columnId) || null;
+  return { table, column };
+}
+
+function setColumnFkFlag(tables, tableId, columnId, isFk) {
+  return tables.map((table) => {
+    if (table.id !== tableId) return table;
+    return {
+      ...table,
+      columns: table.columns.map((col) => (col.id === columnId ? { ...col, isFk } : col)),
+    };
+  });
+}
+
+function syncOrphanFkFlags(tables, relations) {
+  const activeFkColumns = new Set(relations.map((rel) => `${rel.sourceTableId}:${rel.sourceColumnId}`));
+  return tables.map((table) => ({
+    ...table,
+    columns: table.columns.map((col) => {
+      const key = `${table.id}:${col.id}`;
+      return col.isFk && !activeFkColumns.has(key) ? { ...col, isFk: false } : col;
+    }),
+  }));
+}
+
+const initial = readInitialState();
+
+export const useSchemaStore = create((set, get) => ({
+  tables: initial.tables,
+  relations: initial.relations,
+  selectedId: null,
+  selectedType: null,
+  theme: initial.theme,
+  dialect: initial.dialect,
+  isMinimapOpen: true,
+  past: [],
+  future: [],
+  lastSavedAt: initial.lastSavedAt,
+
+  setSelected: (selectedId, selectedType = null) => set({ selectedId, selectedType }),
+  clearSelection: () => set({ selectedId: null, selectedType: null }),
+
+  toggleTheme: () => {
+    const nextTheme = get().theme === 'dark' ? 'light' : 'dark';
+    persistThemePreference(nextTheme);
+    set({ theme: nextTheme });
+  },
+
+  setDialect: (dialect) => {
+    const normalized = dialect === 'mysql' ? 'mysql' : 'postgres';
+    const { tables, relations } = get();
+    const savedAt = saveDraftSchema({ tables, relations, dialect: normalized });
+    set({ dialect: normalized, lastSavedAt: savedAt || get().lastSavedAt });
+  },
+
+  toggleMinimap: () => set((state) => ({ isMinimapOpen: !state.isMinimapOpen })),
+
+  saveDraftNow: () => {
+    const { tables, relations, dialect } = get();
+    const savedAt = saveDraftSchema({ tables, relations, dialect });
+    if (savedAt) {
+      set({ lastSavedAt: savedAt });
+    }
+    return savedAt;
+  },
+
+  undo: () => {
+    const { past, future, tables, relations, dialect, selectedId, selectedType } = get();
+    if (!past.length) return false;
+
+    const previous = past[past.length - 1];
+    const nextPast = past.slice(0, -1);
+    const nextFuture = [cloneSchemaSnapshot(tables, relations), ...future].slice(0, MAX_HISTORY);
+
+    const stillExists =
+      selectedType === 'table'
+        ? previous.tables.some((t) => t.id === selectedId)
+        : selectedType === 'relation'
+          ? previous.relations.some((r) => r.id === selectedId)
+          : false;
+
+    const savedAt = saveDraftSchema({
+      tables: previous.tables,
+      relations: previous.relations,
+      dialect,
+    });
+
+    set({
+      tables: previous.tables,
+      relations: previous.relations,
+      past: nextPast,
+      future: nextFuture,
+      selectedId: stillExists ? selectedId : null,
+      selectedType: stillExists ? selectedType : null,
+      lastSavedAt: savedAt || get().lastSavedAt,
+    });
+    return true;
+  },
+
+  redo: () => {
+    const { past, future, tables, relations, dialect, selectedId, selectedType } = get();
+    if (!future.length) return false;
+
+    const next = future[0];
+    const nextFuture = future.slice(1);
+    const nextPast = [...past, cloneSchemaSnapshot(tables, relations)].slice(-MAX_HISTORY);
+
+    const stillExists =
+      selectedType === 'table'
+        ? next.tables.some((t) => t.id === selectedId)
+        : selectedType === 'relation'
+          ? next.relations.some((r) => r.id === selectedId)
+          : false;
+
+    const savedAt = saveDraftSchema({
+      tables: next.tables,
+      relations: next.relations,
+      dialect,
+    });
+
+    set({
+      tables: next.tables,
+      relations: next.relations,
+      past: nextPast,
+      future: nextFuture,
+      selectedId: stillExists ? selectedId : null,
+      selectedType: stillExists ? selectedType : null,
+      lastSavedAt: savedAt || get().lastSavedAt,
+    });
+    return true;
+  },
+
+  addTable: (position) => {
+    let createdId = null;
+    applyMutation(set, get, (state) => {
+      const existingNames = state.tables.map((t) => t.name);
+      const uniqueName = makeUniqueName('yeni_tablo', existingNames);
+      const offset = state.tables.length * 36;
+      const table = createTable({
+        name: uniqueName,
+        position: position || { x: 140 + (offset % 280), y: 120 + (offset % 200) },
+      });
+      createdId = table.id;
+      return {
+        tables: [...state.tables, table],
+        selectedId: table.id,
+        selectedType: 'table',
+      };
+    });
+    return createdId;
+  },
+
+  renameTable: (tableId, name) => {
+    applyMutation(set, get, (state) => ({
+      tables: state.tables.map((t) => (t.id === tableId ? { ...t, name } : t)),
+    }));
+  },
+
+  setTableAccent: (tableId, accent) => {
+    applyMutation(set, get, (state) => ({
+      tables: state.tables.map((t) => (t.id === tableId ? { ...t, accent } : t)),
+    }));
+  },
+
+  /**
+   * Sürükleme sırasında geçmişi kirletmeden anlık koordinat günceller.
+   */
+  updateTablePositionsLive: (positionMap) => {
+    set((state) => ({
+      tables: state.tables.map((table) => {
+        const nextPos = positionMap.get(table.id);
+        return nextPos ? { ...table, position: nextPos } : table;
+      }),
+    }));
+  },
+
+  /**
+   * Sürükleme tamamlandığında önceki konumu Undo geçmişine tek adım olarak kaydeder.
+   */
+  commitTableDragHistory: (beforeTables) => {
+    const state = get();
+    const moved = state.tables.some((table) => {
+      const prev = beforeTables.find((t) => t.id === table.id);
+      return !prev || prev.position.x !== table.position.x || prev.position.y !== table.position.y;
+    });
+    if (!moved) return;
+
+    const nextPast = [
+      ...state.past,
+      cloneSchemaSnapshot(beforeTables, state.relations),
+    ].slice(-MAX_HISTORY);
+    const savedAt = saveDraftSchema({
+      tables: state.tables,
+      relations: state.relations,
+      dialect: state.dialect,
+    });
+    set({
+      past: nextPast,
+      future: [],
+      lastSavedAt: savedAt || state.lastSavedAt,
+    });
+  },
+
+  deleteTable: (tableId) => {
+    applyMutation(set, get, (state) => {
+      const remainingRelations = state.relations.filter(
+        (rel) => rel.sourceTableId !== tableId && rel.targetTableId !== tableId
+      );
+      const remainingTables = syncOrphanFkFlags(
+        state.tables.filter((t) => t.id !== tableId),
+        remainingRelations
+      );
+      const clearSelected =
+        state.selectedId === tableId ||
+        (state.selectedType === 'relation' &&
+          !remainingRelations.some((r) => r.id === state.selectedId));
+
+      return {
+        tables: remainingTables,
+        relations: remainingRelations,
+        selectedId: clearSelected ? null : state.selectedId,
+        selectedType: clearSelected ? null : state.selectedType,
+      };
+    });
+  },
+
+  addColumn: (tableId, overrides = {}) => {
+    applyMutation(set, get, (state) => ({
+      tables: state.tables.map((table) => {
+        if (table.id !== tableId) return table;
+        const uniqueName = makeUniqueName(
+          overrides.name || 'kolon',
+          table.columns.map((c) => c.name)
+        );
+        return {
+          ...table,
+          columns: [...table.columns, createColumn({ ...overrides, name: uniqueName })],
+        };
+      }),
+    }));
+  },
+
+  updateColumn: (tableId, columnId, patch) => {
+    applyMutation(set, get, (state) => ({
+      tables: state.tables.map((table) => {
+        if (table.id !== tableId) return table;
+        return {
+          ...table,
+          columns: table.columns.map((col) => {
+            if (col.id !== columnId) return col;
+            const next = { ...col, ...patch };
+            // PK seçildiğinde otomatik NOT NULL aktifleşir
+            if (patch.isPk === true) {
+              next.isNotNull = true;
+            }
+            return next;
+          }),
+        };
+      }),
+    }));
+  },
+
+  moveColumn: (tableId, columnId, direction) => {
+    applyMutation(set, get, (state) => {
+      const delta = direction === 'up' ? -1 : 1;
+      return {
+        tables: state.tables.map((table) => {
+          if (table.id !== tableId) return table;
+          const idx = table.columns.findIndex((c) => c.id === columnId);
+          const targetIdx = idx + delta;
+          if (idx < 0 || targetIdx < 0 || targetIdx >= table.columns.length) return table;
+          const reordered = [...table.columns];
+          const [item] = reordered.splice(idx, 1);
+          reordered.splice(targetIdx, 0, item);
+          return { ...table, columns: reordered };
+        }),
+      };
+    });
+  },
+
+  deleteColumn: (tableId, columnId) => {
+    applyMutation(set, get, (state) => {
+      const remainingRelations = state.relations.filter(
+        (rel) =>
+          !(
+            (rel.sourceTableId === tableId && rel.sourceColumnId === columnId) ||
+            (rel.targetTableId === tableId && rel.targetColumnId === columnId)
+          )
+      );
+      const updatedTables = syncOrphanFkFlags(
+        state.tables.map((table) =>
+          table.id === tableId
+            ? { ...table, columns: table.columns.filter((c) => c.id !== columnId) }
+            : table
+        ),
+        remainingRelations
+      );
+      const clearRelSelection =
+        state.selectedType === 'relation' &&
+        !remainingRelations.some((r) => r.id === state.selectedId);
+
+      return {
+        tables: updatedTables,
+        relations: remainingRelations,
+        selectedId: clearRelSelection ? null : state.selectedId,
+        selectedType: clearRelSelection ? null : state.selectedType,
+      };
+    });
+  },
+
+  /**
+   * İki kolon arasında ilişki kurar.
+   * Akıllı algılama: uçlardan biri PK ise diğer uç otomatik FK (`source`) olur;
+   * ikisi de PK değilse bağlantıyı başlatan uç FK (`source`) olur.
+   */
+  addRelation: ({ sourceTableId, sourceColumnId, targetTableId, targetColumnId }) => {
+    if (!sourceTableId || !sourceColumnId || !targetTableId || !targetColumnId) return null;
+    if (sourceTableId === targetTableId && sourceColumnId === targetColumnId) return null;
+
+    let createdRelationId = null;
+
+    applyMutation(set, get, (state) => {
+      const { column: srcCol } = findColumn(state.tables, sourceTableId, sourceColumnId);
+      const { column: tgtCol } = findColumn(state.tables, targetTableId, targetColumnId);
+      if (!srcCol || !tgtCol) return null;
+
+      let fkTableId = sourceTableId;
+      let fkColId = sourceColumnId;
+      let refTableId = targetTableId;
+      let refColId = targetColumnId;
+
+      if (srcCol.isPk && !tgtCol.isPk) {
+        fkTableId = targetTableId;
+        fkColId = targetColumnId;
+        refTableId = sourceTableId;
+        refColId = sourceColumnId;
+      }
+
+      const duplicate = state.relations.some(
+        (rel) =>
+          (rel.sourceTableId === fkTableId &&
+            rel.sourceColumnId === fkColId &&
+            rel.targetTableId === refTableId &&
+            rel.targetColumnId === refColId) ||
+          (rel.sourceTableId === refTableId &&
+            rel.sourceColumnId === refColId &&
+            rel.targetTableId === fkTableId &&
+            rel.targetColumnId === fkColId)
+      );
+      if (duplicate) return null;
+
+      const relation = {
+        id: crypto.randomUUID(),
+        sourceTableId: fkTableId,
+        sourceColumnId: fkColId,
+        targetTableId: refTableId,
+        targetColumnId: refColId,
+        cardinality: '1:N',
+        onDelete: 'CASCADE',
+        onUpdate: 'CASCADE',
+      };
+      createdRelationId = relation.id;
+
+      const nextTables = setColumnFkFlag(state.tables, fkTableId, fkColId, true);
+
+      return {
+        tables: nextTables,
+        relations: [...state.relations, relation],
+        selectedId: relation.id,
+        selectedType: 'relation',
+      };
+    });
+
+    return createdRelationId;
+  },
+
+  updateRelation: (relationId, patch) => {
+    applyMutation(set, get, (state) => ({
+      relations: state.relations.map((rel) => (rel.id === relationId ? { ...rel, ...patch } : rel)),
+    }));
+  },
+
+  swapRelationDirection: (relationId) => {
+    applyMutation(set, get, (state) => {
+      const targetRel = state.relations.find((r) => r.id === relationId);
+      if (!targetRel) return null;
+
+      const nextRelations = state.relations.map((rel) =>
+        rel.id === relationId
+          ? {
+              ...rel,
+              sourceTableId: rel.targetTableId,
+              sourceColumnId: rel.targetColumnId,
+              targetTableId: rel.sourceTableId,
+              targetColumnId: rel.sourceColumnId,
+            }
+          : rel
+      );
+
+      let nextTables = syncOrphanFkFlags(state.tables, nextRelations);
+      nextTables = setColumnFkFlag(
+        nextTables,
+        targetRel.targetTableId,
+        targetRel.targetColumnId,
+        true
+      );
+
+      return {
+        tables: nextTables,
+        relations: nextRelations,
+      };
+    });
+  },
+
+  deleteRelation: (relationId) => {
+    applyMutation(set, get, (state) => {
+      const remainingRelations = state.relations.filter((rel) => rel.id !== relationId);
+      const nextTables = syncOrphanFkFlags(state.tables, remainingRelations);
+      const clearSelected = state.selectedId === relationId;
+
+      return {
+        tables: nextTables,
+        relations: remainingRelations,
+        selectedId: clearSelected ? null : state.selectedId,
+        selectedType: clearSelected ? null : state.selectedType,
+      };
+    });
+  },
+
+  /**
+   * Seçili N:M ilişkiyi tek tıkla ara tabloya (junction table) ve iki adet 1:N ilişkiye dönüştürür.
+   */
+  createJunctionTable: (relationId) => {
+    let createdTableId = null;
+
+    applyMutation(set, get, (state) => {
+      const rel = state.relations.find((r) => r.id === relationId);
+      if (!rel) return null;
+
+      const tableA = state.tables.find((t) => t.id === rel.sourceTableId);
+      const tableB = state.tables.find((t) => t.id === rel.targetTableId);
+      if (!tableA || !tableB) return null;
+
+      const pkA =
+        tableA.columns.find((c) => c.isPk) ||
+        tableA.columns.find((c) => c.id === rel.sourceColumnId) ||
+        tableA.columns[0];
+      const pkB =
+        tableB.columns.find((c) => c.isPk) ||
+        tableB.columns.find((c) => c.id === rel.targetColumnId) ||
+        tableB.columns[0];
+      if (!pkA || !pkB) return null;
+
+      const junctionName = makeUniqueName(
+        `${tableA.name}_${tableB.name}`,
+        state.tables.map((t) => t.name)
+      );
+
+      const fkColAName = `${tableA.name}_${pkA.name}`;
+      const rawFkColBName = `${tableB.name}_${pkB.name}`;
+      const fkColBName =
+        rawFkColBName === fkColAName ? `${tableB.name}_target_${pkB.name}` : rawFkColBName;
+
+      const colA = createColumn({
+        name: fkColAName,
+        type: pkA.type,
+        typeParam: pkA.typeParam,
+        isPk: true,
+        isFk: true,
+        isNotNull: true,
+      });
+
+      const colB = createColumn({
+        name: fkColBName,
+        type: pkB.type,
+        typeParam: pkB.typeParam,
+        isPk: true,
+        isFk: true,
+        isNotNull: true,
+      });
+
+      const createdAtCol = createColumn({
+        name: 'created_at',
+        type: 'TIMESTAMP',
+        typeParam: '',
+        isNotNull: true,
+        defaultValue: 'NOW()',
+      });
+
+      const junctionTable = createTable({
+        name: junctionName,
+        accent: 'green',
+        position: {
+          x: Math.round((tableA.position.x + tableB.position.x) / 2),
+          y: Math.round(Math.max(tableA.position.y, tableB.position.y) + 230),
+        },
+        columns: [colA, colB, createdAtCol],
+      });
+      createdTableId = junctionTable.id;
+
+      const relToA = {
+        id: crypto.randomUUID(),
+        sourceTableId: junctionTable.id,
+        sourceColumnId: colA.id,
+        targetTableId: tableA.id,
+        targetColumnId: pkA.id,
+        cardinality: '1:N',
+        onDelete: 'CASCADE',
+        onUpdate: 'CASCADE',
+      };
+
+      const relToB = {
+        id: crypto.randomUUID(),
+        sourceTableId: junctionTable.id,
+        sourceColumnId: colB.id,
+        targetTableId: tableB.id,
+        targetColumnId: pkB.id,
+        cardinality: '1:N',
+        onDelete: 'CASCADE',
+        onUpdate: 'CASCADE',
+      };
+
+      const remainingRelations = state.relations.filter((r) => r.id !== relationId);
+      const nextRelations = [...remainingRelations, relToA, relToB];
+      const nextTables = syncOrphanFkFlags([...state.tables, junctionTable], nextRelations);
+
+      return {
+        tables: nextTables,
+        relations: nextRelations,
+        selectedId: junctionTable.id,
+        selectedType: 'table',
+      };
+    });
+
+    return createdTableId;
+  },
+
+  applyAutoLayout: () => {
+    applyMutation(set, get, (state) => ({
+      tables: autoLayoutTables(state.tables, state.relations),
+    }));
+  },
+
+  resetToSampleSchema: () => {
+    applyMutation(set, get, () => {
+      const sample = createInitialSchema();
+      return {
+        tables: sample.tables,
+        relations: sample.relations,
+        selectedId: null,
+        selectedType: null,
+      };
+    });
+  },
+}));

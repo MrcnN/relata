@@ -19,7 +19,7 @@
 
 ## Faz 2: İnteraktif ER Canvas ve State Yönetimi
 - [x] `@xyflow/react`, `zustand` ve `lucide-react` paketlerini kur
-- [ ] Zustand şema store'unu yaz (`tables`, `relations`, `selectedId`, `theme`, `dialect`)
+- [x] Zustand şema store'unu yaz (`tables`, `relations`, `selectedId`, `theme`, `dialect`)
 - [ ] Undo / Redo geçmiş yığınını (history stack) ve `Ctrl+Z` / `Ctrl+Shift+Z` kısayollarını ekle
 - [ ] Özel `TableNode` bileşenini tasarla:
   - [ ] Lacivert (`#0a1128`) başlık, tablo adı ve satır sayısı/aksiyon menüsü
@@ -33,7 +33,7 @@
   - [ ] Seçili ilişki düzenleyici (kardinalite, `ON DELETE`, `ON UPDATE` kuralları)
 - [ ] `N:M` ilişkisinde tek tıkla otomatik ara tablo (junction table) oluşturma özelliğini ekle
 - [ ] Canvas araç çubuğunu ekle: Yeni Tablo, Otomatik Yerleşim (Auto-Layout), Yakınlaştır/Sığdır, Minimap aç/kapa
-- [ ] Sayfa yenilenince veri kaybını önlemek için `localStorage` taslak kaydını bağla
+- [x] Sayfa yenilenince veri kaybını önlemek için `localStorage` taslak kaydını bağla
 
 ---
 
