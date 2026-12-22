@@ -1,5 +1,9 @@
 import { ShieldCheck, SlidersHorizontal, X } from 'lucide-react';
-import { Badge, Callout } from '../ui/index.js';
+import { useSchemaStore } from '../../store/useSchemaStore.js';
+import { EmptyInspector } from '../inspector/EmptyInspector.jsx';
+import { RelationEditor } from '../inspector/RelationEditor.jsx';
+import { TableEditor } from '../inspector/TableEditor.jsx';
+import { Callout } from '../ui/index.js';
 
 const TABS = [
   { id: 'properties', label: 'Özellikler', Icon: SlidersHorizontal },
@@ -7,13 +11,20 @@ const TABS = [
 ];
 
 /**
- * Sağ Inspector yan paneli (#f9fafb). Sekme seçimi anlamsal mavi (#2563eb) ile vurgulanır.
- * @param {object} props
- * @param {'properties'|'diagnostics'} props.activeTab
- * @param {(tabId: 'properties'|'diagnostics') => void} props.onChangeTab
- * @param {() => void} props.onClose
+ * Sağ Inspector yan paneli (#f9fafb).
+ * Seçili tablo/ilişki düzenleyicisi ve doğrulama sekmesini yönetir.
  */
-export function InspectorPanel({ activeTab, onChangeTab, onClose }) {
+export function InspectorPanel({ activeTab, onChangeTab, onClose, onRequestDeleteTable }) {
+  const tables = useSchemaStore((state) => state.tables);
+  const relations = useSchemaStore((state) => state.relations);
+  const selectedId = useSchemaStore((state) => state.selectedId);
+  const selectedType = useSchemaStore((state) => state.selectedType);
+
+  const selectedTable =
+    selectedType === 'table' ? tables.find((t) => t.id === selectedId) || null : null;
+  const selectedRelation =
+    selectedType === 'relation' ? relations.find((r) => r.id === selectedId) || null : null;
+
   return (
     <aside
       aria-label="Sağ Özellikler ve Doğrulama Paneli"
@@ -59,43 +70,21 @@ export function InspectorPanel({ activeTab, onChangeTab, onClose }) {
 
       <div className="flex-1 space-y-4 overflow-y-auto p-4">
         {activeTab === 'properties' ? (
-          <>
-            <section className="rounded-lg border border-relata-border-subtle bg-relata-white p-3.5">
-              <h2 className="text-xs font-semibold uppercase tracking-wider text-relata-text-secondary">
-                Seçili Öğe
-              </h2>
-              <p className="mt-1.5 text-sm font-medium text-relata-text-primary">
-                Henüz bir tablo veya ilişki seçilmedi
-              </p>
-              <p className="mt-1 text-xs leading-relaxed text-relata-text-secondary">
-                Faz 2 tamamlandığında tuval üzerinden seçtiğiniz tablo, kolon ve FK kurallarını buradan
-                düzenleyebileceksiniz.
-              </p>
-            </section>
-
-            <section className="rounded-lg border border-relata-border-subtle bg-relata-white p-3.5">
-              <h2 className="text-xs font-semibold uppercase tracking-wider text-relata-text-secondary">
-                Kısıt Rozetleri
-              </h2>
-              <div className="mt-2.5 flex flex-wrap gap-2">
-                <Badge variant="pk" />
-                <Badge variant="fk" />
-                <Badge variant="unique" />
-                <Badge variant="notNull" />
-              </div>
-              <p className="mt-2 text-xs text-relata-text-secondary">
-                Tablo düğümlerinde birincil anahtar, yabancı anahtar ve kolon kısıtları bu renk kodlarıyla
-                gösterilir.
-              </p>
-            </section>
-          </>
+          selectedTable ? (
+            <TableEditor table={selectedTable} onRequestDelete={onRequestDeleteTable} />
+          ) : selectedRelation ? (
+            <RelationEditor relation={selectedRelation} />
+          ) : (
+            <EmptyInspector />
+          )
         ) : (
-          <section className="space-y-2.5" aria-label="Örnek doğrulama bildirimleri">
+          <section className="space-y-2.5" aria-label="Doğrulama bildirimleri">
             <p className="text-xs text-relata-text-secondary">
-              Gerçek zamanlı şema doğrulama motoru Faz 3&apos;te bu 4 semantik bildirim seviyesini üretecek:
+              Gerçek zamanlı şema doğrulama motoru Faz 3&apos;te bu 4 semantik bildirim seviyesini
+              üretecek:
             </p>
             <Callout variant="info" title="Not">
-              N:M ilişki seçildiğinde otomatik ara tablo (junction table) önerilir.
+              N:M ilişki seçildiğinde Özellikler panelinden tek tıkla ara tablo oluşturabilirsiniz.
             </Callout>
             <Callout variant="tip" title="İpucu">
               Yabancı anahtar kolonlarına indeks eklemek sorgu performansını artırır.
