@@ -1,9 +1,11 @@
 import { ShieldCheck, SlidersHorizontal, X } from 'lucide-react';
+import { useMemo } from 'react';
+import { validateSchema } from '../../engine/schemaValidator.js';
 import { useSchemaStore } from '../../store/useSchemaStore.js';
+import { DiagnosticsPanel } from '../diagnostics/DiagnosticsPanel.jsx';
 import { EmptyInspector } from '../inspector/EmptyInspector.jsx';
 import { RelationEditor } from '../inspector/RelationEditor.jsx';
 import { TableEditor } from '../inspector/TableEditor.jsx';
-import { Callout } from '../ui/index.js';
 
 const TABS = [
   { id: 'properties', label: 'Özellikler', Icon: SlidersHorizontal },
@@ -12,13 +14,16 @@ const TABS = [
 
 /**
  * Sağ Inspector yan paneli (#f9fafb).
- * Seçili tablo/ilişki düzenleyicisi ve doğrulama sekmesini yönetir.
+ * Seçili tablo/ilişki düzenleyicisi ve canlı doğrulama sekmesini yönetir.
  */
 export function InspectorPanel({ activeTab, onChangeTab, onClose, onRequestDeleteTable }) {
   const tables = useSchemaStore((state) => state.tables);
   const relations = useSchemaStore((state) => state.relations);
   const selectedId = useSchemaStore((state) => state.selectedId);
   const selectedType = useSchemaStore((state) => state.selectedType);
+
+  const { summary } = useMemo(() => validateSchema(tables, relations), [tables, relations]);
+  const issueCount = summary.danger + summary.warning;
 
   const selectedTable =
     selectedType === 'table' ? tables.find((t) => t.id === selectedId) || null : null;
@@ -52,6 +57,16 @@ export function InspectorPanel({ activeTab, onChangeTab, onClose, onRequestDelet
               >
                 <Icon className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>{label}</span>
+                {id === 'diagnostics' && issueCount > 0 ? (
+                  <span
+                    className={[
+                      'rounded-full px-1.5 py-0.5 font-mono text-[10px] font-bold leading-none text-relata-white',
+                      summary.danger > 0 ? 'bg-relata-red' : 'bg-callout-warning-border',
+                    ].join(' ')}
+                  >
+                    {issueCount}
+                  </span>
+                ) : null}
               </button>
             );
           })}
@@ -68,7 +83,7 @@ export function InspectorPanel({ activeTab, onChangeTab, onClose, onRequestDelet
         </button>
       </div>
 
-      <div className="flex-1 space-y-4 overflow-y-auto p-4">
+      <div className="flex-1 overflow-y-auto p-4">
         {activeTab === 'properties' ? (
           selectedTable ? (
             <TableEditor table={selectedTable} onRequestDelete={onRequestDeleteTable} />
@@ -78,24 +93,7 @@ export function InspectorPanel({ activeTab, onChangeTab, onClose, onRequestDelet
             <EmptyInspector />
           )
         ) : (
-          <section className="space-y-2.5" aria-label="Doğrulama bildirimleri">
-            <p className="text-xs text-relata-text-secondary">
-              Gerçek zamanlı şema doğrulama motoru Faz 3&apos;te bu 4 semantik bildirim seviyesini
-              üretecek:
-            </p>
-            <Callout variant="info" title="Not">
-              N:M ilişki seçildiğinde Özellikler panelinden tek tıkla ara tablo oluşturabilirsiniz.
-            </Callout>
-            <Callout variant="tip" title="İpucu">
-              Yabancı anahtar kolonlarına indeks eklemek sorgu performansını artırır.
-            </Callout>
-            <Callout variant="warning" title="Uyarı">
-              Primary Key tanımlanmamış tablolar veri bütünlüğü riski taşır.
-            </Callout>
-            <Callout variant="danger" title="Kritik">
-              Tekrar eden kolon adı veya kopuk FK referansı SQL üretimini bloklar.
-            </Callout>
-          </section>
+          <DiagnosticsPanel />
         )}
       </div>
     </aside>

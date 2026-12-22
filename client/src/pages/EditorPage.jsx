@@ -1,11 +1,11 @@
 import { ReactFlowProvider } from '@xyflow/react';
-import { Copy, Download } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { DiagramCanvas } from '../components/canvas/DiagramCanvas.jsx';
 import { InspectorPanel } from '../components/layout/InspectorPanel.jsx';
 import { LeftToolbar } from '../components/layout/LeftToolbar.jsx';
 import { Navbar } from '../components/layout/Navbar.jsx';
-import { Button, Callout, Drawer, Modal } from '../components/ui/index.js';
+import { SqlPreviewDrawer } from '../components/sql/SqlPreviewDrawer.jsx';
+import { Button, Callout, Modal } from '../components/ui/index.js';
 import { useSchemaStore } from '../store/useSchemaStore.js';
 
 function isEditableElement(target) {
@@ -29,9 +29,7 @@ export function EditorPage() {
   const [pendingDeleteTable, setPendingDeleteTable] = useState(null);
   const [saveFeedback, setSaveFeedback] = useState(false);
 
-  const dialect = useSchemaStore((state) => state.dialect);
   const relations = useSchemaStore((state) => state.relations);
-  const setDialect = useSchemaStore((state) => state.setDialect);
   const addTable = useSchemaStore((state) => state.addTable);
   const applyAutoLayout = useSchemaStore((state) => state.applyAutoLayout);
   const deleteTable = useSchemaStore((state) => state.deleteTable);
@@ -112,11 +110,6 @@ export function EditorPage() {
       ).length
     : 0;
 
-  const sampleSql =
-    dialect === 'postgres'
-      ? `-- Faz 3 motoru bağlandığında tuvaldeki tüm tablolardan canlı üretilecek\nCREATE TABLE "users" (\n  "id" UUID PRIMARY KEY,\n  "email" VARCHAR(255) NOT NULL UNIQUE,\n  "created_at" TIMESTAMPTZ NOT NULL DEFAULT NOW()\n);`
-      : `-- Faz 3 motoru bağlandığında tuvaldeki tüm tablolardan canlı üretilecek\nCREATE TABLE \`users\` (\n  \`id\` CHAR(36) PRIMARY KEY,\n  \`email\` VARCHAR(255) NOT NULL UNIQUE,\n  \`created_at\` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP\n);`;
-
   return (
     <div className="flex h-screen flex-col overflow-hidden bg-relata-surface-canvas text-relata-text-body">
       <Navbar
@@ -127,23 +120,23 @@ export function EditorPage() {
         saveStatusVisible={saveFeedback}
       />
 
-      <div className="flex min-h-0 flex-1 overflow-hidden">
-        <LeftToolbar
-          onSelectMode={() => setIsInspectorOpen(true)}
-          onAddTable={() => {
-            addTable();
-            setInspectorTab('properties');
-            setIsInspectorOpen(true);
-          }}
-          onAutoLayout={applyAutoLayout}
-          onOpenSqlDrawer={() => setIsSqlDrawerOpen(true)}
-          onOpenDiagnostics={() => {
-            setInspectorTab('diagnostics');
-            setIsInspectorOpen(true);
-          }}
-        />
+      <ReactFlowProvider>
+        <div className="flex min-h-0 flex-1 overflow-hidden">
+          <LeftToolbar
+            onSelectMode={() => setIsInspectorOpen(true)}
+            onAddTable={() => {
+              addTable();
+              setInspectorTab('properties');
+              setIsInspectorOpen(true);
+            }}
+            onAutoLayout={applyAutoLayout}
+            onOpenSqlDrawer={() => setIsSqlDrawerOpen(true)}
+            onOpenDiagnostics={() => {
+              setInspectorTab('diagnostics');
+              setIsInspectorOpen(true);
+            }}
+          />
 
-        <ReactFlowProvider>
           <DiagramCanvas
             onRequestDeleteTable={(table) => setPendingDeleteTable(table)}
             onOpenInspector={() => {
@@ -151,17 +144,17 @@ export function EditorPage() {
               setIsInspectorOpen(true);
             }}
           />
-        </ReactFlowProvider>
 
-        {isInspectorOpen ? (
-          <InspectorPanel
-            activeTab={inspectorTab}
-            onChangeTab={setInspectorTab}
-            onClose={() => setIsInspectorOpen(false)}
-            onRequestDeleteTable={(table) => setPendingDeleteTable(table)}
-          />
-        ) : null}
-      </div>
+          {isInspectorOpen ? (
+            <InspectorPanel
+              activeTab={inspectorTab}
+              onChangeTab={setInspectorTab}
+              onClose={() => setIsInspectorOpen(false)}
+              onRequestDeleteTable={(table) => setPendingDeleteTable(table)}
+            />
+          ) : null}
+        </div>
+      </ReactFlowProvider>
 
       {/* Tablo Silme Onay Modalı */}
       <Modal
@@ -190,63 +183,15 @@ export function EditorPage() {
         </Callout>
       </Modal>
 
-      {/* SQL Önizleme Çekmecesi */}
-      <Drawer
+      {/* Canlı SQL Önizleme Çekmecesi */}
+      <SqlPreviewDrawer
         isOpen={isSqlDrawerOpen}
         onClose={() => setIsSqlDrawerOpen(false)}
-        eyebrow="Canlı SQL Çıktısı"
-        title="DDL Önizleme (Faz 3 Hazırlığı)"
-        headerTone="navy"
-        footer={
-          <>
-            <Button variant="secondary" onClick={() => setIsSqlDrawerOpen(false)}>
-              Kapat
-            </Button>
-            <Button variant="secondary" disabled title="Faz 3 ile aktif olacak">
-              <Copy className="h-4 w-4" aria-hidden="true" />
-              <span>Kopyala</span>
-            </Button>
-            <Button variant="primary" disabled title="Faz 3 ile aktif olacak">
-              <Download className="h-4 w-4" aria-hidden="true" />
-              <span>.sql İndir</span>
-            </Button>
-          </>
-        }
-      >
-        <div className="space-y-4">
-          <div className="inline-flex rounded-lg border border-relata-border-subtle bg-relata-surface-panel p-1">
-            {[
-              { id: 'postgres', label: 'PostgreSQL' },
-              { id: 'mysql', label: 'MySQL' },
-            ].map((item) => {
-              const isSelected = dialect === item.id;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => setDialect(item.id)}
-                  className={[
-                    'rounded-md px-3 py-1.5 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-relata-blue',
-                    isSelected
-                      ? 'bg-relata-blue text-relata-white shadow-sm'
-                      : 'text-relata-text-secondary hover:text-relata-text-primary',
-                  ].join(' ')}
-                >
-                  {item.label}
-                </button>
-              );
-            })}
-          </div>
-
-          <Callout variant="info" title="Motor Faz 3'te Bağlanıyor">
-            Tuvaldeki tablo ve ilişkilerden tam DDL üretimi bir sonraki fazda eklenecektir.
-          </Callout>
-
-          <pre className="overflow-x-auto rounded-lg border border-relata-dark-grid bg-relata-navy p-4 font-mono text-xs leading-relaxed text-relata-white">
-            <code>{sampleSql}</code>
-          </pre>
-        </div>
-      </Drawer>
+        onOpenDiagnostics={() => {
+          setInspectorTab('diagnostics');
+          setIsInspectorOpen(true);
+        }}
+      />
     </div>
   );
 }
