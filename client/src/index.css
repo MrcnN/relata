@@ -1,0 +1,11 @@
+/* Temel stiller sonraki adımda Tailwind tokenları ile yapılandırılacak */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+}

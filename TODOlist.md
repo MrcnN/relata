@@ -5,7 +5,7 @@
 ---
 
 ## Faz 1: Kurulum ve Tasarım Sistemi
-- [ ] Kök dizinde `/client` (Vite + React) ve `/server` (Node.js + Express) yapısını oluştur
+- [x] Kök dizinde `/client` (Vite + React) ve `/server` (Node.js + Express) yapısını oluştur
 - [ ] Tailwind CSS kurulumunu yap ve `CLAUDE.md` içindeki tüm renk paletini tema tokenları + CSS değişkenleri olarak tanımla
 - [ ] Temel UI bileşenlerini oluştur:
   - [ ] `Button` (birincil kırmızı `#dc2626` / hover `#b91c1c`, ikincil, hayalet, tehlike)
