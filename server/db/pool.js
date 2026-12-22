@@ -1,0 +1,141 @@
+import 'dotenv/config';
+
+const useOdbc = (process.env.DB_DRIVER || 'msnodesqlv8').toLowerCase() === 'msnodesqlv8';
+const driverModule = await import(useOdbc ? 'mssql/msnodesqlv8.js' : 'mssql');
+export const sql = driverModule.default;
+
+function buildConfig(databaseName) {
+  const server = process.env.DB_SERVER || 'localhost';
+  const database = databaseName || process.env.DB_DATABASE || 'relata';
+
+  if (useOdbc) {
+    if (process.env.DB_CONNECTION_STRING && !databaseName) {
+      return { connectionString: process.env.DB_CONNECTION_STRING };
+    }
+
+    const odbcDriver = process.env.DB_ODBC_DRIVER || 'ODBC Driver 18 for SQL Server';
+    const trusted = (process.env.DB_TRUSTED_CONNECTION || 'true').toLowerCase() === 'true';
+
+    const authPart = trusted
+      ? 'Trusted_Connection=Yes;'
+      : `Uid=${process.env.DB_USER || ''};Pwd=${process.env.DB_PASSWORD || ''};`;
+
+    return {
+      connectionString: `Driver={${odbcDriver}};Server=${server};Database=${database};${authPart}TrustServerCertificate=Yes;`,
+      pool: { max: 10, min: 0, idleTimeoutMillis: 30000 },
+    };
+  }
+
+  return {
+    server,
+    port: Number(process.env.DB_PORT) || 1433,
+    database,
+    user: process.env.DB_USER,
+    password: process.env.DB_PASSWORD,
+    options: {
+      encrypt: (process.env.DB_ENCRYPT || 'false').toLowerCase() === 'true',
+      trustServerCertificate: true,
+    },
+    pool: { max: 10, min: 0, idleTimeoutMillis: 30000 },
+  };
+}
+
+let mainPoolPromise = null;
+
+/**
+ * Ana relata veritabanı bağlantı havuzunu döner.
+ */
+export async function getPool() {
+  if (!mainPoolPromise) {
+    const pool = new sql.ConnectionPool(buildConfig());
+    pool.on('error', (err) => {
+      console.error('SQL Server bağlantı havuzu hatası:', err);
+    });
+    mainPoolPromise = pool.connect().catch((err) => {
+      mainPoolPromise = null;
+      throw err;
+    });
+  }
+  return mainPoolPromise;
+}
+
+/**
+ * Tek seferlik belirli bir veritabanına (ör. master) geçici havuz bağlantısı açar.
+ */
+export async function openDatabaseConnection(databaseName) {
+  const pool = new sql.ConnectionPool(buildConfig(databaseName));
+  return pool.connect();
+}
+
+function bindInputs(request, inputs = []) {
+  for (const item of inputs) {
+    if (Array.isArray(item)) {
+      const [name, type, value] = item;
+      request.input(name, type, value);
+    } else if (item && typeof item === 'object') {
+      if (item.type) {
+        request.input(item.name, item.type, item.value);
+      } else {
+        request.input(item.name, item.value);
+      }
+    }
+  }
+  return request;
+}
+
+/**
+ * Parametreli T-SQL sorgusu çalıştırır (@param / .input).
+ * @param {string} text
+ * @param {Array} [inputs=[]]
+ */
+export async function query(text, inputs = []) {
+  const pool = await getPool();
+  const request = bindInputs(pool.request(), inputs);
+  return request.query(text);
+}
+
+/**
+ * Atomik T-SQL transaction yürütür.
+ * @param {(runQuery: (text: string, inputs?: Array) => Promise<any>) => Promise<any>} callback
+ */
+export async function withTransaction(callback) {
+  const pool = await getPool();
+  const transaction = new sql.Transaction(pool);
+  await transaction.begin();
+
+  const runQuery = async (text, inputs = []) => {
+    const request = bindInputs(new sql.Request(transaction), inputs);
+    return request.query(text);
+  };
+
+  try {
+    const result = await callback(runQuery);
+    await transaction.commit();
+    return result;
+  } catch (error) {
+    try {
+      await transaction.rollback();
+    } catch (rollbackError) {
+      console.error('Transaction rollback hatası:', rollbackError.message);
+    }
+    throw error;
+  }
+}
+
+/**
+ * Microsoft SQL Server bağlantısının canlılığını test eder.
+ */
+export async function checkDbHealth() {
+  await query('SELECT 1 AS ok');
+  return true;
+}
+
+/**
+ * Uygulama kapanışında havuzu temiz biçimde kapatır.
+ */
+export async function closePool() {
+  if (!mainPoolPromise) return;
+  const pool = await mainPoolPromise;
+  mainPoolPromise = null;
+  await pool.close();
+}

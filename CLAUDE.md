@@ -12,16 +12,16 @@ Bu dosya, **Relata** projesini geliştirirken Claude'un uyacağı mimari, tasar�
 
 ## 1. Proje Özeti ve Hedef
 
-**Relata**, kullanıcıların tarayıcı üzerinde veritabanı tablolarını, kolonlarını ve yabancı anahtar (Foreign Key) ilişkilerini görsel olarak tasarlayıp tek tıkla çalışır **PostgreSQL** ve **MySQL** `CREATE TABLE` scriptlerine dönüştürebildiği, şemalarını kaydedip ekiple paylaşabildiği Full-Stack bir ER Diyagram uygulamasıdır.
+**Relata**, kullanıcıların tarayıcı üzerinde veritabanı tablolarını, kolonlarını ve yabancı anahtar (Foreign Key) ilişkilerini görsel olarak tasarlayıp tek tıkla çalışır **PostgreSQL**, **MySQL** ve **Microsoft SQL Server (T-SQL)** `CREATE TABLE` scriptlerine dönüştürebildiği, şemalarını kaydedip ekiple paylaşabildiği Full-Stack bir ER Diyagram uygulamasıdır.
 
 ### Temel Yetenekler
 - Sürükle-bırak (drag & drop) tablo düğümleri, yakınlaştırma/kaydırma (pan & zoom) ve mini harita (minimap).
 - Kolon yönetimi: veri tipleri (`INT`, `BIGINT`, `VARCHAR`, `TEXT`, `UUID`, `BOOLEAN`, `DECIMAL`, `TIMESTAMP`, `JSONB`), kısıtlar (`PK`, `FK`, `UNIQUE`, `NOT NULL`, `DEFAULT`, `AUTO_INCREMENT/SERIAL`).
 - İlişki çizimi: `1:1`, `1:N`, `N:M` (ara tablo/junction table oluşturma desteği), `ON DELETE` / `ON UPDATE` kuralları.
-- Canlı SQL DDL üretimi (PostgreSQL & MySQL diyalekt seçimi, kopyalama ve `.sql` indirme).
+- Canlı SQL DDL üretimi (PostgreSQL, MySQL & T-SQL diyalekt seçimi, kopyalama ve `.sql` indirme).
 - Gerçek zamanlı şema doğrulama (eksik PK, uyumsuz FK veri tipi, tekrar eden kolon adı, eksik indeks önerileri).
 - JSON içe/dışa aktarma (import/export) ve temel `CREATE TABLE` SQL metninden diyagram oluşturma.
-- Kullanıcı hesapları, projeleri PostgreSQL veritabanında saklama, sürüm anlık görüntüleri (snapshots) ve salt-okunur (read-only) paylaşım linki.
+- Kullanıcı hesapları, projeleri Microsoft SQL Server veritabanında saklama, sürüm anlık görüntüleri (snapshots) ve salt-okunur (read-only) paylaşım linki.
 
 ---
 
@@ -39,8 +39,8 @@ Bu proje **React + JavaScript + SQL** üzerine kuruludur. Gereksiz yere TypeScri
 
 ### Backend (`/server`)
 - **Runtime & Framework:** Node.js + Express (ESM)
-- **Veritabanı:** PostgreSQL
-- **SQL Erişimi:** `pg` (node-postgres) — ORM yerine parametreli saf SQL sorguları ve `/server/db/migrations` altında sıralı `.sql` migration dosyaları kullanılacak.
+- **Veritabanı:** Microsoft SQL Server (T-SQL)
+- **SQL Erişimi:** `mssql` (`msnodesqlv8` / `tedious`) — ORM yerine parametreli saf T-SQL sorguları ve `/server/db/migrations` altında sıralı `.sql` migration dosyaları kullanılacak.
 - **Kimlik Doğrulama:** `bcryptjs` + `jsonwebtoken` (JWT) + tek tıkla "Demo Hesabı" girişi.
 
 ---
@@ -101,7 +101,7 @@ relata/
 │   │   ├── store/         # Zustand store (nodes, edges, history, theme)
 │   │   ├── services/      # Backend API istemcisi
 │   │   └── pages/         # Dashboard, Editor, ShareView, Auth
-└── server/                # Node.js + Express + pg
+└── server/                # Node.js + Express + mssql (T-SQL)
     ├── db/
     │   ├── pool.js
     │   └── migrations/    # 001_init.sql, 002_snapshots.sql vb.
@@ -115,11 +115,12 @@ relata/
 ## 5. Kodlama Standartları ve Mimari Kurallar
 
 1. **Saf Motor Ayrımı (`/client/src/engine`):** SQL üretimi (`sqlGenerator.js`), şema doğrulama (`schemaValidator.js`) ve SQL ayrıştırma (`sqlParser.js`) React bileşenlerinden tamamen bağımsız, saf JavaScript fonksiyonları olarak yazılmalıdır. Bu modüller için birim testleri (Vitest) yazılacaktır.
-2. **SQL Güvenliği:** Backend'deki tüm veritabanı sorgularında `$1, $2` şeklinde **parametreli sorgu** kullan; asla string birleştirme (concatenation) ile SQL yazma.
+2. **SQL Güvenliği:** Backend'deki tüm veritabanı sorgularında `@param` (`.input(...)`) şeklinde **parametreli T-SQL sorgusu** kullan; asla string birleştirme (concatenation) ile SQL yazma.
 3. **Veri Modeli Tutarlılığı:** Her tablo ve kolonun kalıcı bir `id` değeri (`crypto.randomUUID()`) olmalıdır. İlişkiler (edges) tablo/kolon adına değil, `id` değerine bağlanır; böylece kullanıcı tablo veya kolon adını değiştirdiğinde bağlantılar kopmaz.
 4. **Diyalekt Doğruluğu:**
-   - PostgreSQL için: `SERIAL` / `GENERATED ALWAYS AS IDENTITY`, `UUID`, `JSONB`, `TIMESTAMPTZ`, çift tırnak `"table_name"` kaçışı.
+   - PostgreSQL için: `SERIAL` / `BIGSERIAL`, `UUID`, `JSONB`, `TIMESTAMPTZ`, çift tırnak `"table_name"` kaçışı.
    - MySQL için: `AUTO_INCREMENT`, `CHAR(36)` (UUID eşdeğeri), `JSON`, `DATETIME`, backtick `` `table_name` `` kaçışı.
+   - Microsoft SQL Server (T-SQL) için: `IDENTITY(1,1)`, `UNIQUEIDENTIFIER`, `NVARCHAR(MAX)` (JSON eşdeğeri), `DATETIME2`, `BIT`, köşeli parantez `[table_name]` kaçışı.
 5. **Erişilebilirlik ve Klavye Kısayolları:** `Ctrl/Cmd + Z` (geri al), `Ctrl/Cmd + Shift + Z` (ileri al), `Delete/Backspace` (seçili düğüm/ilişki silme — silmeden önce onay veya geri alınabilir işlem), `Ctrl/Cmd + S` (kaydet).
 6. **Hata Yönetimi:** Boş/sessiz `catch` bloğu bırakma. Kullanıcıya anlaşılır Türkçe arayüz mesajları göster.
 

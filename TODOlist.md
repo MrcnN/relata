@@ -56,15 +56,16 @@
 
 ---
 
-## Faz 4: Backend API ve PostgreSQL Entegrasyonu
-- [ ] PostgreSQL bağlantı havuzunu (`/server/db/pool.js`) ve `.env.example` dosyasını oluştur
-- [ ] SQL migration dosyalarını yaz:
-  - [ ] `001_create_users.sql`
-  - [ ] `002_create_projects.sql` (`schema_json JSONB`, `dialect`, `share_slug`, `is_public`)
-  - [ ] `003_create_snapshots.sql` (sürüm geçmişi için)
-- [ ] Auth endpoint'lerini yaz: `POST /api/auth/register`, `POST /api/auth/login`, `GET /api/auth/me`, `POST /api/auth/demo`
-- [ ] Proje CRUD endpoint'lerini yaz: `GET/POST /api/projects`, `GET/PUT/DELETE /api/projects/:id`
-- [ ] Express genel hata yakalayıcı (`errorHandler`), CORS ve temel rate limiting middleware'lerini ekle
+## Faz 4: Backend API ve Microsoft SQL Server (T-SQL) Entegrasyonu
+- [x] Microsoft SQL Server bağlantı havuzunu (`/server/db/pool.js`) ve `.env.example` dosyasını oluştur
+- [x] T-SQL migration dosyalarını yaz:
+  - [x] `001_create_users.sql`
+  - [x] `002_create_projects.sql` (`schema_json NVARCHAR(MAX)` + `ISJSON`, `dialect`, `share_slug`, `is_public`)
+  - [x] `003_create_snapshots.sql` (sürüm geçmişi için)
+- [x] Demo kullanıcısını ve örnek projeleri gerçek veritabanına yazan seed scriptini (`/server/db/seed.js`) oluştur
+- [x] Auth endpoint'lerini yaz: `POST /api/auth/register`, `POST /api/auth/login`, `GET /api/auth/me`, `POST /api/auth/demo`
+- [x] Proje CRUD endpoint'lerini yaz: `GET/POST /api/projects`, `GET/PUT/DELETE /api/projects/:id`
+- [x] Express genel hata yakalayıcı (`errorHandler`), CORS ve temel rate limiting middleware'lerini ekle
 - [ ] Frontend'de Giriş/Kayıt sayfası + tek tıkla **"Demo Hesabı ile Devam Et"** butonunu ekle
 - [ ] Projelerim (Dashboard) ekranını yap: yeni proje aç, şablondan başlat, ara, sil
 

@@ -1,7 +1,7 @@
 # TODO.md — Relata Proje Yol Haritası
 
 **Proje:** Relata (Görsel Veritabanı Şema Tasarımcısı)  
-**Stack:** React (Vite) · JavaScript · Tailwind CSS · React Flow · Node.js/Express · PostgreSQL  
+**Stack:** React (Vite) · JavaScript · Tailwind CSS · React Flow · Node.js/Express · Microsoft SQL Server (T-SQL)  
 
 ---
 
@@ -11,8 +11,8 @@
 | --- | --- | --- |
 | Faz 1 | Proje İskeleti, Tasarım Sistemi ve Tema Altyapısı | Tamamlandı |
 | Faz 2 | İnteraktif ER Diyagram Canvas ve Tablo/İlişki Yönetimi | Tamamlandı |
-| Faz 3 | SQL Üretici (PostgreSQL/MySQL), Doğrulama Motoru ve JSON/SQL Import | Tamamlandı |
-| Faz 4 | Backend API, PostgreSQL Kalıcılık, Auth ve Demo Modu | Planlandı |
+| Faz 3 | SQL Üretici (PostgreSQL/MySQL/T-SQL), Doğrulama Motoru ve JSON/SQL Import | Tamamlandı |
+| Faz 4 | Backend API, SQL Server Kalıcılık, Auth ve Demo Modu | Devam Ediyor |
 | Faz 5 | Sürüm Geçmişi, Salt-Okunur Paylaşım, Testler ve Canlıya Alma | Planlandı |
 
 ---
@@ -29,9 +29,9 @@
 **Hedef:** Saf JavaScript motorunu (`/client/src/engine`) yazmak: PostgreSQL & MySQL uyumlu `CREATE TABLE` + `FOREIGN KEY` + `INDEX` üretimi, 4 seviyeli şema doğrulama (info/tip/warning/danger), JSON dışa/içe aktarma ve temel SQL DDL içe aktarma.
 - **Çıktı:** Çizilen diyagram anlık olarak temiz SQL koduna dönüşür, `.sql` olarak indirilir ve birim testlerle doğrulanır.
 
-## Faz 4: Backend API, PostgreSQL Kalıcılık ve Kimlik Doğrulama
-**Hedef:** Express + PostgreSQL (`pg`) API katmanını kurmak; kullanıcı kayıt/giriş, tek tıkla "Demo Hesabı" girişi ve projelerin veritabanında CRUD yönetimini sağlamak.
-- **Çıktı:** Projeler bulutta/PostgreSQL'de saklanır, dashboard ekranından yönetilir.
+## Faz 4: Backend API, SQL Server Kalıcılık ve Kimlik Doğrulama
+**Hedef:** Express + Microsoft SQL Server (`mssql` / T-SQL) API katmanını kurmak; kullanıcı kayıt/giriş, tek tıkla "Demo Hesabı" girişi ve projelerin veritabanında CRUD yönetimini sağlamak.
+- **Çıktı:** Projeler Microsoft SQL Server'da saklanır, dashboard ekranından yönetilir.
 
 ## Faz 5: Sürüm Geçmişi, Paylaşım, Cila ve Deployment
 **Hedef:** Şema anlık görüntüleri (snapshots), salt-okunur paylaşım linki (`/share/:slug`), hazır örnek şablonlar (E-Ticaret, SaaS, Blog), Docker Compose kurulumu ve canlı demo yayını.
@@ -41,5 +41,5 @@
 
 ## Mimari Kararlar Günlüğü (ADR)
 - **Karar 1:** İlişkiler (edges) isim yerine benzersiz `tableId` ve `columnId` üzerinden bağlanacak (rename güvenliği).
-- **Karar 2:** Backend'de ORM yerine `pg` ile parametreli saf SQL ve manuel `.sql` migration dosyaları kullanılacak (SQL yetkinliğini doğrudan göstermek için).
+- **Karar 2:** Backend'de ORM yerine `mssql` ile parametreli saf T-SQL ve manuel `.sql` migration dosyaları kullanılacak (SQL yetkinliğini doğrudan göstermek için).
 - **Karar 3:** Canvas seçim/etkileşim rengi mavi (`#2563eb`), birincil aksiyon/tehlike/bloklama rengi kırmızı (`#dc2626`) olarak sabitlenecek.
