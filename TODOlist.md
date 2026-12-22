@@ -7,13 +7,13 @@
 ## Faz 1: Kurulum ve Tasarım Sistemi
 - [x] Kök dizinde `/client` (Vite + React) ve `/server` (Node.js + Express) yapısını oluştur
 - [x] Tailwind CSS kurulumunu yap ve `CLAUDE.md` içindeki tüm renk paletini tema tokenları + CSS değişkenleri olarak tanımla
-- [ ] Temel UI bileşenlerini oluştur:
-  - [ ] `Button` (birincil kırmızı `#dc2626` / hover `#b91c1c`, ikincil, hayalet, tehlike)
-  - [ ] `Callout` (`info`, `tip`, `warning`, `danger` 4 renk şeması)
-  - [ ] `Modal` ve `Drawer`
-  - [ ] `Badge` (PK, FK, UNIQUE, NOT NULL etiketleri)
-- [ ] Üst Navbar (`#0a1128`), sol araç çubuğu ve sağ Inspector düzenini (layout) kur
-- [ ] Açık tema (`#f8fafc`) ve Koyu Canvas teması (`#0b1a33` zemin, `#3b5478` grid çizgileri) geçiş butonunu ekle
+- [x] Temel UI bileşenlerini oluştur:
+  - [x] `Button` (birincil kırmızı `#dc2626` / hover `#b91c1c`, ikincil, hayalet, tehlike)
+  - [x] `Callout` (`info`, `tip`, `warning`, `danger` 4 renk şeması)
+  - [x] `Modal` ve `Drawer`
+  - [x] `Badge` (PK, FK, UNIQUE, NOT NULL etiketleri)
+- [x] Üst Navbar (`#0a1128`), sol araç çubuğu ve sağ Inspector düzenini (layout) kur
+- [x] Açık tema (`#f8fafc`) ve Koyu Canvas teması (`#0b1a33` zemin, `#3b5478` grid çizgileri) geçiş butonunu ekle
 
 ---
 
