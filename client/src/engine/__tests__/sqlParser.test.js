@@ -97,13 +97,43 @@ describe('sqlParser', () => {
     );
   });
 
-  it('generateSql çıktısını PostgreSQL ve MySQL için kayıpsız geri ayrıştırır (round-trip)', () => {
+  it('generateSql çıktısını PostgreSQL, MySQL ve T-SQL için kayıpsız geri ayrıştırır (round-trip)', () => {
     const starter = createInitialSchema();
-    for (const dialect of ['postgres', 'mysql']) {
+    for (const dialect of ['postgres', 'mysql', 'tsql']) {
       const sql = generateSql(starter.tables, starter.relations, dialect);
       const parsed = parseSqlToSchema(sql);
       expect(parsed.tables).toHaveLength(2);
       expect(parsed.relations).toHaveLength(1);
     }
+  });
+
+  it('T-SQL köşeli parantez, IDENTITY(1,1), UNIQUEIDENTIFIER, BIT, DATETIME2 ve dbo şema ön ekini ayrıştırır', () => {
+    const tsql = `
+      CREATE TABLE [dbo].[customers] (
+        [id] UNIQUEIDENTIFIER NOT NULL PRIMARY KEY,
+        [code] INT IDENTITY(1,1) NOT NULL UNIQUE,
+        [full_name] NVARCHAR(150) NOT NULL,
+        [notes] NVARCHAR(MAX) NULL,
+        [is_active] BIT NOT NULL DEFAULT 1,
+        [created_at] DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME()
+      );
+    `;
+
+    const { tables } = parseSqlToSchema(tsql);
+    expect(tables).toHaveLength(1);
+    expect(tables[0].name).toBe('customers');
+    expect(tables[0].columns.find((c) => c.name === 'id').type).toBe('UUID');
+    expect(tables[0].columns.find((c) => c.name === 'code')).toMatchObject({
+      type: 'INT',
+      isAutoIncrement: true,
+      isUnique: true,
+    });
+    expect(tables[0].columns.find((c) => c.name === 'full_name')).toMatchObject({
+      type: 'VARCHAR',
+      typeParam: '150',
+    });
+    expect(tables[0].columns.find((c) => c.name === 'notes').type).toBe('TEXT');
+    expect(tables[0].columns.find((c) => c.name === 'is_active').type).toBe('BOOLEAN');
+    expect(tables[0].columns.find((c) => c.name === 'created_at').type).toBe('TIMESTAMP');
   });
 });

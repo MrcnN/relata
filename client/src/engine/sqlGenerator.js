@@ -18,15 +18,34 @@ const MYSQL_TYPES = {
   JSONB: 'JSON',
 };
 
+const TSQL_TYPES = {
+  INT: 'INT',
+  BIGINT: 'BIGINT',
+  TEXT: 'NVARCHAR(MAX)',
+  UUID: 'UNIQUEIDENTIFIER',
+  BOOLEAN: 'BIT',
+  TIMESTAMP: 'DATETIME2',
+  JSONB: 'NVARCHAR(MAX)',
+};
+
+function normalizeDialect(dialect) {
+  if (dialect === 'mysql') return 'mysql';
+  if (dialect === 'tsql') return 'tsql';
+  return 'postgres';
+}
+
 /**
  * Diyalekte göre tablo/kolon tanımlayıcısını güvenli biçimde tırnak içine alır.
  * @param {string} name
- * @param {'postgres'|'mysql'} dialect
+ * @param {'postgres'|'mysql'|'tsql'} dialect
  */
 export function quoteIdentifier(name, dialect = 'postgres') {
   const safeName = String(name || '').trim() || 'unnamed';
   if (dialect === 'mysql') {
     return `\`${safeName.replace(/`/g, '``')}\``;
+  }
+  if (dialect === 'tsql') {
+    return `[${safeName.replace(/\]/g, ']]')}]`;
   }
   return `"${safeName.replace(/"/g, '""')}"`;
 }
@@ -34,7 +53,7 @@ export function quoteIdentifier(name, dialect = 'postgres') {
 /**
  * Kolon veri tipini hedef SQL diyalektine dönüştürür.
  * @param {object} col
- * @param {'postgres'|'mysql'} dialect
+ * @param {'postgres'|'mysql'|'tsql'} dialect
  */
 export function mapColumnType(col, dialect = 'postgres') {
   const rawType = (col.type || 'VARCHAR').toUpperCase();
@@ -46,14 +65,15 @@ export function mapColumnType(col, dialect = 'postgres') {
   }
 
   if (rawType === 'VARCHAR') {
-    return `VARCHAR(${param || '255'})`;
+    return dialect === 'tsql' ? `NVARCHAR(${param || '255'})` : `VARCHAR(${param || '255'})`;
   }
 
   if (rawType === 'DECIMAL') {
     return `DECIMAL(${param || '10,2'})`;
   }
 
-  const typeMap = dialect === 'mysql' ? MYSQL_TYPES : POSTGRES_TYPES;
+  const typeMap =
+    dialect === 'mysql' ? MYSQL_TYPES : dialect === 'tsql' ? TSQL_TYPES : POSTGRES_TYPES;
   return typeMap[rawType] || rawType;
 }
 
@@ -66,6 +86,11 @@ function formatDefaultValue(col, dialect) {
   }
   if (dialect === 'postgres' && /^current_timestamp$/i.test(raw)) {
     return 'NOW()';
+  }
+  if (dialect === 'tsql') {
+    if (/^(?:now\(\)|current_timestamp)$/i.test(raw)) return 'SYSUTCDATETIME()';
+    if (/^true$/i.test(raw)) return '1';
+    if (/^false$/i.test(raw)) return '0';
   }
   return raw;
 }
@@ -163,10 +188,14 @@ function buildForeignKeyClause(rel, tableMap, dialect) {
   ];
 
   if (rel.onDelete && rel.onDelete !== 'NO ACTION') {
-    clauses.push(`ON DELETE ${rel.onDelete}`);
+    if (!(dialect === 'tsql' && rel.onDelete === 'RESTRICT')) {
+      clauses.push(`ON DELETE ${rel.onDelete}`);
+    }
   }
   if (rel.onUpdate && rel.onUpdate !== 'NO ACTION') {
-    clauses.push(`ON UPDATE ${rel.onUpdate}`);
+    if (!(dialect === 'tsql' && rel.onUpdate === 'RESTRICT')) {
+      clauses.push(`ON UPDATE ${rel.onUpdate}`);
+    }
   }
 
   return clauses.join(' ');
@@ -177,6 +206,10 @@ function buildColumnDefinition(col, isSinglePk, dialect) {
     quoteIdentifier(col.name, dialect),
     mapColumnType(col, dialect),
   ];
+
+  if (dialect === 'tsql' && col.isAutoIncrement && (col.type === 'INT' || col.type === 'BIGINT')) {
+    parts.push('IDENTITY(1,1)');
+  }
 
   if (col.isNotNull || col.isPk) {
     parts.push('NOT NULL');
@@ -194,9 +227,11 @@ function buildColumnDefinition(col, isSinglePk, dialect) {
     parts.push('UNIQUE');
   }
 
-  const isPgSerial =
-    dialect === 'postgres' && col.isAutoIncrement && (col.type === 'INT' || col.type === 'BIGINT');
-  const defaultExpr = isPgSerial ? '' : formatDefaultValue(col, dialect);
+  const isAutoIncId =
+    (dialect === 'postgres' || dialect === 'tsql') &&
+    col.isAutoIncrement &&
+    (col.type === 'INT' || col.type === 'BIGINT');
+  const defaultExpr = isAutoIncId ? '' : formatDefaultValue(col, dialect);
   if (defaultExpr) {
     parts.push(`DEFAULT ${defaultExpr}`);
   }
@@ -208,12 +243,17 @@ function buildColumnDefinition(col, isSinglePk, dialect) {
  * Verilen tablolar ve ilişkilerden hedef SQL diyalektine uygun tam DDL scripti üretir.
  * @param {Array} tables
  * @param {Array} relations
- * @param {'postgres'|'mysql'} [dialect='postgres']
+ * @param {'postgres'|'mysql'|'tsql'} [dialect='postgres']
  * @returns {string}
  */
 export function generateSql(tables = [], relations = [], dialect = 'postgres') {
-  const targetDialect = dialect === 'mysql' ? 'mysql' : 'postgres';
-  const dialectLabel = targetDialect === 'mysql' ? 'MySQL' : 'PostgreSQL';
+  const targetDialect = normalizeDialect(dialect);
+  const dialectLabel =
+    targetDialect === 'mysql'
+      ? 'MySQL'
+      : targetDialect === 'tsql'
+        ? 'T-SQL (SQL Server)'
+        : 'PostgreSQL';
 
   if (!tables.length) {
     return `-- Relata SQL Çıktısı (${dialectLabel})\n-- Tuvalde henüz tablo bulunmuyor.`;

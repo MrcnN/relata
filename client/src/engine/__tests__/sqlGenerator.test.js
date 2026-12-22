@@ -113,4 +113,29 @@ describe('sqlGenerator', () => {
     const sql = generateSql([emp], [selfRel], 'postgres');
     expect(sql).toContain('ALTER TABLE "employees" ADD CONSTRAINT "fk_employees_manager_id" FOREIGN KEY ("manager_id") REFERENCES "employees" ("id") ON DELETE SET NULL;');
   });
+
+  it('T-SQL (SQL Server) diyalektinde IDENTITY(1,1), NVARCHAR, UNIQUEIDENTIFIER, BIT, DATETIME2 ve [tablo] kaçışı üretir', () => {
+    expect(quoteIdentifier('users', 'tsql')).toBe('[users]');
+    expect(quoteIdentifier('user]meta', 'tsql')).toBe('[user]]meta]');
+
+    const users = makeTable('t-u', 'users', [
+      makeCol('u-id', 'id', 'INT', { isPk: true, isAutoIncrement: true, isNotNull: true }),
+      makeCol('u-guid', 'external_id', 'UUID', { isUnique: true, isNotNull: true }),
+      makeCol('u-name', 'full_name', 'VARCHAR', { typeParam: '120', isNotNull: true }),
+      makeCol('u-bio', 'bio', 'TEXT'),
+      makeCol('u-active', 'is_active', 'BOOLEAN', { isNotNull: true, defaultValue: 'TRUE' }),
+      makeCol('u-meta', 'meta', 'JSONB'),
+      makeCol('u-ca', 'created_at', 'TIMESTAMP', { isNotNull: true, defaultValue: 'NOW()' }),
+    ]);
+
+    const sql = generateSql([users], [], 'tsql');
+    expect(sql).toContain('CREATE TABLE [users]');
+    expect(sql).toContain('[id] INT IDENTITY(1,1) NOT NULL PRIMARY KEY');
+    expect(sql).toContain('[external_id] UNIQUEIDENTIFIER NOT NULL UNIQUE');
+    expect(sql).toContain('[full_name] NVARCHAR(120) NOT NULL');
+    expect(sql).toContain('[bio] NVARCHAR(MAX)');
+    expect(sql).toContain('[is_active] BIT NOT NULL DEFAULT 1');
+    expect(sql).toContain('[meta] NVARCHAR(MAX)');
+    expect(sql).toContain('[created_at] DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME()');
+  });
 });

@@ -7,12 +7,13 @@ function stripSqlComments(sql) {
   let inSingle = false;
   let inDouble = false;
   let inBacktick = false;
+  let inBrackets = false;
 
   while (i < sql.length) {
     const ch = sql[i];
     const next = sql[i + 1];
 
-    if (!inSingle && !inDouble && !inBacktick) {
+    if (!inSingle && !inDouble && !inBacktick && !inBrackets) {
       if (ch === '-' && next === '-') {
         while (i < sql.length && sql[i] !== '\n') i += 1;
         continue;
@@ -26,12 +27,16 @@ function stripSqlComments(sql) {
       }
     }
 
-    if (ch === "'" && !inDouble && !inBacktick) {
+    if (ch === "'" && !inDouble && !inBacktick && !inBrackets) {
       inSingle = !inSingle;
-    } else if (ch === '"' && !inSingle && !inBacktick) {
+    } else if (ch === '"' && !inSingle && !inBacktick && !inBrackets) {
       inDouble = !inDouble;
-    } else if (ch === '`' && !inSingle && !inDouble) {
+    } else if (ch === '`' && !inSingle && !inDouble && !inBrackets) {
       inBacktick = !inBacktick;
+    } else if (ch === '[' && !inSingle && !inDouble && !inBacktick) {
+      inBrackets = true;
+    } else if (ch === ']' && inBrackets) {
+      inBrackets = false;
     }
 
     result += ch;
@@ -47,17 +52,22 @@ function splitTopLevel(text, delimiter) {
   let inSingle = false;
   let inDouble = false;
   let inBacktick = false;
+  let inBrackets = false;
 
   for (let i = 0; i < text.length; i += 1) {
     const ch = text[i];
 
-    if (ch === "'" && !inDouble && !inBacktick) {
+    if (ch === "'" && !inDouble && !inBacktick && !inBrackets) {
       inSingle = !inSingle;
-    } else if (ch === '"' && !inSingle && !inBacktick) {
+    } else if (ch === '"' && !inSingle && !inBacktick && !inBrackets) {
       inDouble = !inDouble;
-    } else if (ch === '`' && !inSingle && !inDouble) {
+    } else if (ch === '`' && !inSingle && !inDouble && !inBrackets) {
       inBacktick = !inBacktick;
-    } else if (!inSingle && !inDouble && !inBacktick) {
+    } else if (ch === '[' && !inSingle && !inDouble && !inBacktick) {
+      inBrackets = true;
+    } else if (ch === ']' && inBrackets) {
+      inBrackets = false;
+    } else if (!inSingle && !inDouble && !inBacktick && !inBrackets) {
       if (ch === '(') depth += 1;
       else if (ch === ')' && depth > 0) depth -= 1;
       else if (ch === delimiter && depth === 0) {
@@ -83,6 +93,9 @@ function unquoteIdentifier(raw) {
   ) {
     return withoutSchema.slice(1, -1).replace(/""/g, '"').replace(/``/g, '`');
   }
+  if (withoutSchema.startsWith('[') && withoutSchema.endsWith(']')) {
+    return withoutSchema.slice(1, -1).replace(/\]\]/g, ']');
+  }
   return withoutSchema;
 }
 
@@ -101,25 +114,39 @@ function mapParsedType(rawTypeName, rawParam) {
   if (upper === 'TINYINT' && param === '1') {
     return { type: 'BOOLEAN', typeParam: '', isAutoIncrement: false };
   }
-  if (upper === 'BOOL' || upper === 'BOOLEAN') {
+  if (upper === 'BOOL' || upper === 'BOOLEAN' || upper === 'BIT') {
     return { type: 'BOOLEAN', typeParam: '', isAutoIncrement: false };
   }
   if (upper === 'CHAR' && param === '36') {
     return { type: 'UUID', typeParam: '', isAutoIncrement: false };
   }
-  if (upper === 'UUID') {
+  if (upper === 'UUID' || upper === 'UNIQUEIDENTIFIER') {
     return { type: 'UUID', typeParam: '', isAutoIncrement: false };
+  }
+  if (
+    (upper === 'NVARCHAR' || upper === 'VARCHAR') &&
+    param.toUpperCase() === 'MAX'
+  ) {
+    return { type: 'TEXT', typeParam: '', isAutoIncrement: false };
   }
   if (upper === 'VARCHAR' || upper === 'CHARACTER VARYING' || upper === 'NVARCHAR' || upper === 'CHAR') {
     return { type: 'VARCHAR', typeParam: param || '255', isAutoIncrement: false };
   }
-  if (upper === 'TEXT') {
+  if (upper === 'TEXT' || upper === 'NTEXT') {
     return { type: 'TEXT', typeParam: '', isAutoIncrement: false };
   }
   if (upper === 'DECIMAL' || upper === 'NUMERIC') {
     return { type: 'DECIMAL', typeParam: param || '10,2', isAutoIncrement: false };
   }
-  if (upper === 'TIMESTAMPTZ' || upper === 'TIMESTAMP' || upper === 'DATETIME' || upper === 'DATE') {
+  if (
+    upper === 'TIMESTAMPTZ' ||
+    upper === 'TIMESTAMP' ||
+    upper === 'DATETIME' ||
+    upper === 'DATETIME2' ||
+    upper === 'DATETIMEOFFSET' ||
+    upper === 'SMALLDATETIME' ||
+    upper === 'DATE'
+  ) {
     return { type: 'TIMESTAMP', typeParam: '', isAutoIncrement: false };
   }
   if (upper === 'JSONB' || upper === 'JSON') {
@@ -144,7 +171,7 @@ function extractDefaultExpr(rest) {
 }
 
 function parseColumnLine(entry, tableName, pendingRelations) {
-  const nameMatch = entry.match(/^("[^"]+"|`[^`]+`|[A-Za-z_][A-Za-z0-9_$]*)\s+([\s\S]+)$/);
+  const nameMatch = entry.match(/^("[^"]+"|`[^`]+`|\[[^\]]+\]|[A-Za-z_][A-Za-z0-9_$]*)\s+([\s\S]+)$/);
   if (!nameMatch) return null;
 
   const colName = unquoteIdentifier(nameMatch[1]);
@@ -181,6 +208,7 @@ function parseColumnLine(entry, tableName, pendingRelations) {
   const isAutoIncrement =
     mapped.isAutoIncrement ||
     /\bAUTO_INCREMENT\b/i.test(rest) ||
+    /\bIDENTITY(?:\s*\(\s*\d+\s*,\s*\d+\s*\))?/i.test(rest) ||
     /\bGENERATED\s+(?:ALWAYS|BY\s+DEFAULT)\s+AS\s+IDENTITY\b/i.test(rest);
   const defaultValue = extractDefaultExpr(rest);
 
@@ -288,7 +316,7 @@ export function parseSqlToSchema(sqlText) {
     throw new Error('SQL metni boş olamaz.');
   }
 
-  const cleaned = stripSqlComments(String(sqlText));
+  const cleaned = stripSqlComments(String(sqlText)).replace(/^\s*GO\s*$/gim, ';');
   const statements = splitTopLevel(cleaned, ';');
 
   const tables = [];

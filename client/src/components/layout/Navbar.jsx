@@ -40,7 +40,9 @@ export function Navbar({
         <div className="hidden h-5 w-px bg-relata-dark-grid/60 lg:block" aria-hidden="true" />
 
         <div className="hidden items-center gap-2 whitespace-nowrap lg:flex">
-          <Badge variant="eyebrow">{dialect === 'mysql' ? 'MySQL' : 'PostgreSQL'}</Badge>
+          <Badge variant="eyebrow">
+            {dialect === 'mysql' ? 'MySQL' : dialect === 'tsql' ? 'T-SQL' : 'PostgreSQL'}
+          </Badge>
           {saveStatusVisible ? (
             <span className="inline-flex items-center gap-1 text-xs text-callout-tip-bg">
               <Check className="h-3.5 w-3.5 text-callout-tip-border" aria-hidden="true" />

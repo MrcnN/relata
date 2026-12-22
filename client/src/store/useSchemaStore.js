@@ -15,6 +15,11 @@ import {
 } from './schemaStorage.js';
 
 const MAX_HISTORY = 50;
+const VALID_DIALECTS = new Set(['postgres', 'mysql', 'tsql']);
+
+function normalizeDialect(dialect) {
+  return VALID_DIALECTS.has(dialect) ? dialect : 'tsql';
+}
 
 function readInitialState() {
   const draft = loadDraftSchema();
@@ -25,7 +30,7 @@ function readInitialState() {
     return {
       tables: draft.tables,
       relations: draft.relations,
-      dialect: draft.dialect === 'mysql' ? 'mysql' : 'postgres',
+      dialect: normalizeDialect(draft.dialect),
       theme: initialTheme,
       lastSavedAt: draft.updatedAt || null,
     };
@@ -35,7 +40,7 @@ function readInitialState() {
   return {
     tables: starter.tables,
     relations: starter.relations,
-    dialect: 'postgres',
+    dialect: 'tsql',
     theme: initialTheme,
     lastSavedAt: null,
   };
@@ -123,7 +128,7 @@ export const useSchemaStore = create((set, get) => ({
   },
 
   setDialect: (dialect) => {
-    const normalized = dialect === 'mysql' ? 'mysql' : 'postgres';
+    const normalized = normalizeDialect(dialect);
     const { tables, relations } = get();
     const savedAt = saveDraftSchema({ tables, relations, dialect: normalized });
     set({ dialect: normalized, lastSavedAt: savedAt || get().lastSavedAt });
@@ -639,7 +644,7 @@ export const useSchemaStore = create((set, get) => ({
         return {
           tables: incomingTables,
           relations: incomingRelations,
-          dialect: dialect === 'mysql' ? 'mysql' : dialect === 'postgres' ? 'postgres' : state.dialect,
+          dialect: VALID_DIALECTS.has(dialect) ? dialect : state.dialect,
           selectedId: incomingTables[0]?.id || null,
           selectedType: incomingTables[0] ? 'table' : null,
         };

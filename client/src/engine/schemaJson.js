@@ -5,6 +5,8 @@ const VALID_ACCENTS = new Set(['navy', 'blue', 'green', 'amber', 'slate']);
 const VALID_CARDINALITIES = new Set(['1:1', '1:N', 'N:M']);
 const VALID_ACTIONS = new Set(['NO ACTION', 'CASCADE', 'SET NULL', 'RESTRICT']);
 
+const VALID_DIALECTS = new Set(['postgres', 'mysql', 'tsql']);
+
 /**
  * Mevcut şema durumunu dışa aktarım için biçimli JSON metnine serileştirir.
  */
@@ -14,7 +16,7 @@ export function serializeSchemaToJson(tables = [], relations = [], dialect = 'po
       version: 1,
       app: 'relata',
       exportedAt: new Date().toISOString(),
-      dialect: dialect === 'mysql' ? 'mysql' : 'postgres',
+      dialect: VALID_DIALECTS.has(dialect) ? dialect : 'postgres',
       tables,
       relations,
     },
@@ -104,7 +106,7 @@ export function parseSchemaFromJson(jsonText) {
         }))
     : [];
 
-  const dialect = parsed.dialect === 'mysql' ? 'mysql' : 'postgres';
+  const dialect = VALID_DIALECTS.has(parsed.dialect) ? parsed.dialect : 'postgres';
   const validation = validateSchema(tables, relations);
 
   return { tables, relations, dialect, validation };

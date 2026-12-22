@@ -125,6 +125,7 @@ export function SqlPreviewDrawer({ isOpen, onClose, onOpenDiagnostics }) {
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="inline-flex rounded-lg border border-relata-border-subtle bg-relata-surface-panel p-1">
             {[
+              { id: 'tsql', label: 'T-SQL (SQL Server)' },
               { id: 'postgres', label: 'PostgreSQL' },
               { id: 'mysql', label: 'MySQL' },
             ].map((item) => {

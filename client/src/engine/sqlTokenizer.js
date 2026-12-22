@@ -22,8 +22,10 @@ const KEYWORDS = new Set([
   'NO',
   'ACTION',
   'AUTO_INCREMENT',
+  'IDENTITY',
   'IF',
   'EXISTS',
+  'GO',
 ]);
 
 const DATA_TYPES = new Set([
@@ -33,22 +35,30 @@ const DATA_TYPES = new Set([
   'SERIAL',
   'BIGSERIAL',
   'VARCHAR',
+  'NVARCHAR',
+  'MAX',
   'TEXT',
   'UUID',
+  'UNIQUEIDENTIFIER',
   'CHAR',
   'BOOLEAN',
+  'BIT',
   'DECIMAL',
   'TIMESTAMP',
   'TIMESTAMPTZ',
   'DATETIME',
+  'DATETIME2',
   'JSON',
   'JSONB',
   'NOW',
   'CURRENT_TIMESTAMP',
+  'SYSUTCDATETIME',
+  'GETDATE',
+  'NEWID',
 ]);
 
 const TOKEN_REGEX =
-  /(--[^\n]*|'(?:''|[^'])*'|"(?:""|[^"])*"|`(?:``|[^`])*`|\b\d+(?:\.\d+)?\b|\b[A-Za-z_][A-Za-z0-9_]*\b|[(),.;]|\s+|.)/g;
+  /(--[^\n]*|'(?:''|[^'])*'|"(?:""|[^"])*"|`(?:``|[^`])*`|\[(?:[^\]]|\]\])*\]|\b\d+(?:\.\d+)?\b|\b[A-Za-z_][A-Za-z0-9_]*\b|[(),.;]|\s+|.)/g;
 
 /**
  * SQL metnini sözdizimi renklendirmesi için hafif token dizisine böler.
@@ -68,7 +78,7 @@ export function tokenizeSql(sql) {
       tokens.push({ type: 'comment', value });
     } else if (value.startsWith("'")) {
       tokens.push({ type: 'string', value });
-    } else if (value.startsWith('"') || value.startsWith('`')) {
+    } else if (value.startsWith('"') || value.startsWith('`') || value.startsWith('[')) {
       tokens.push({ type: 'identifier', value });
     } else if (/^\d/.test(value)) {
       tokens.push({ type: 'number', value });
