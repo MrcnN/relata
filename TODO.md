@@ -13,7 +13,7 @@
 | Faz 2 | İnteraktif ER Diyagram Canvas ve Tablo/İlişki Yönetimi | Tamamlandı |
 | Faz 3 | SQL Üretici (PostgreSQL/MySQL/T-SQL), Doğrulama Motoru ve JSON/SQL Import | Tamamlandı |
 | Faz 4 | Backend API, SQL Server Kalıcılık, Auth ve Demo Modu | Tamamlandı |
-| Faz 5 | Sürüm Geçmişi, Salt-Okunur Paylaşım, Testler ve Canlıya Alma | Planlandı |
+| Faz 5 | Sürüm Geçmişi, Salt-Okunur Paylaşım, Testler ve Canlıya Alma | Devam Ediyor (Çekirdek Özellikler & Docker Tamamlandı; README/Deploy Beklemede) |
 
 ---
 

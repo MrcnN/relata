@@ -1,0 +1,58 @@
+services:
+  sqlserver:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    container_name: relata-sqlserver
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_PID: "Developer"
+      MSSQL_SA_PASSWORD: "${MSSQL_SA_PASSWORD:-RelataDev!2026}"
+    ports:
+      - "1433:1433"
+    volumes:
+      - relata_mssql_data:/var/opt/mssql
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P \"$${MSSQL_SA_PASSWORD:-RelataDev!2026}\" -C -Q \"SELECT 1\" || /opt/mssql-tools/bin/sqlcmd -S localhost -U sa -P \"$${MSSQL_SA_PASSWORD:-RelataDev!2026}\" -Q \"SELECT 1\"",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+
+  server:
+    build:
+      context: ./server
+      dockerfile: Dockerfile
+    container_name: relata-server
+    depends_on:
+      sqlserver:
+        condition: service_healthy
+    environment:
+      PORT: "3001"
+      CLIENT_URL: "${CLIENT_URL:-http://localhost:5173}"
+      DB_DRIVER: "tedious"
+      DB_SERVER: "sqlserver"
+      DB_PORT: "1433"
+      DB_DATABASE: "${DB_DATABASE:-relata}"
+      DB_USER: "sa"
+      DB_PASSWORD: "${MSSQL_SA_PASSWORD:-RelataDev!2026}"
+      DB_ENCRYPT: "false"
+      JWT_SECRET: "${JWT_SECRET:-relata_docker_jwt_secret_degistirin_32_karakter}"
+      JWT_EXPIRES_IN: "7d"
+    ports:
+      - "3001:3001"
+
+  client:
+    build:
+      context: ./client
+      dockerfile: Dockerfile
+    container_name: relata-client
+    depends_on:
+      - server
+    ports:
+      - "5173:80"
+
+volumes:
+  relata_mssql_data:

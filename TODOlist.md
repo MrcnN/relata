@@ -72,9 +72,9 @@
 ---
 
 ## Faz 5: Sürüm Geçmişi, Paylaşım ve Yayınlama
-- [ ] Snapshot (sürüm kaydetme ve eski sürüme geri dönme) endpoint'lerini ve arayüzünü ekle
-- [ ] Salt-okunur paylaşım linki (`GET /api/share/:slug` ve `/share/:slug` sayfası) oluştur
-- [ ] Başlangıç için 3 hazır örnek şema şablonu ekle (E-Ticaret, SaaS Multi-Tenant, Blog/CMS)
-- [ ] Kök dizine `docker-compose.yml` (PostgreSQL + Server + Client) ekle
-- [ ] Profesyonel `README.md` yaz (ekran görüntüsü/GIF, mimari kararlar, kurulum adımları, canlı demo linki)
+- [x] Snapshot (sürüm kaydetme ve eski sürüme geri dönme) endpoint'lerini ve arayüzünü ekle
+- [x] Salt-okunur paylaşım linki (`GET /api/share/:slug` ve `/share/:slug` sayfası) oluştur
+- [x] Başlangıç için 3 hazır örnek şema şablonu ekle (E-Ticaret, SaaS Multi-Tenant, Blog/CMS)
+- [x] Kök dizine `docker-compose.yml` (Microsoft SQL Server + Server + Client) ekle
+- [ ] Profesyonel `README.md` yaz (kullanıcı isteğiyle şimdilik ertelendi)
 - [ ] Frontend ve Backend'i canlıya al (örn. Vercel + Render/Railway) ve uçtan uca son testi yap
