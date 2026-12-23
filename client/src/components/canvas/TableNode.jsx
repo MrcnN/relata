@@ -19,6 +19,7 @@ export function TableNode({ id, data, selected }) {
   const setSelected = useSchemaStore((state) => state.setSelected);
 
   const table = data.table;
+  const readOnly = Boolean(data.readOnly);
   const onRequestDelete = data.onRequestDelete;
   const accentInfo = TABLE_ACCENT_MAP[table.accent] || TABLE_ACCENT_MAP.navy;
   const isDarkCanvas = theme === 'dark';
@@ -76,29 +77,33 @@ export function TableNode({ id, data, selected }) {
             {table.columns.length}
           </span>
 
-          <button
-            type="button"
-            onClick={handleAddColumn}
-            title="Hızlı kolon ekle"
-            aria-label="Hızlı kolon ekle"
-            className="rounded p-1 text-relata-white/80 transition-colors hover:bg-relata-dark-canvas hover:text-relata-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-relata-blue"
-          >
-            <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-          </button>
+          {!readOnly ? (
+            <>
+              <button
+                type="button"
+                onClick={handleAddColumn}
+                title="Hızlı kolon ekle"
+                aria-label="Hızlı kolon ekle"
+                className="rounded p-1 text-relata-white/80 transition-colors hover:bg-relata-dark-canvas hover:text-relata-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-relata-blue"
+              >
+                <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
 
-          <button
-            type="button"
-            onClick={(event) => {
-              event.stopPropagation();
-              setMenuOpen((prev) => !prev);
-            }}
-            title="Tablo menüsü"
-            aria-label="Tablo menüsü"
-            aria-expanded={menuOpen}
-            className="rounded p-1 text-relata-white/80 transition-colors hover:bg-relata-dark-canvas hover:text-relata-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-relata-blue"
-          >
-            <MoreVertical className="h-3.5 w-3.5" aria-hidden="true" />
-          </button>
+              <button
+                type="button"
+                onClick={(event) => {
+                  event.stopPropagation();
+                  setMenuOpen((prev) => !prev);
+                }}
+                title="Tablo menüsü"
+                aria-label="Tablo menüsü"
+                aria-expanded={menuOpen}
+                className="rounded p-1 text-relata-white/80 transition-colors hover:bg-relata-dark-canvas hover:text-relata-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-relata-blue"
+              >
+                <MoreVertical className="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
+            </>
+          ) : null}
         </div>
 
         {menuOpen ? (

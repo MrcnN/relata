@@ -1,12 +1,22 @@
 import { Loader2 } from 'lucide-react';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { AuthPage } from './pages/AuthPage.jsx';
 import { DashboardPage } from './pages/DashboardPage.jsx';
 import { EditorPage } from './pages/EditorPage.jsx';
+import { ShareViewPage } from './pages/ShareViewPage.jsx';
 import { useAuthStore } from './store/useAuthStore.js';
 import { useSchemaStore } from './store/useSchemaStore.js';
 
+function extractShareSlug(pathname) {
+  const match = String(pathname || '').match(/^\/share\/([^/]+)\/?$/);
+  return match ? decodeURIComponent(match[1]) : null;
+}
+
 export default function App() {
+  const [shareSlugRoute, setShareSlugRoute] = useState(() =>
+    extractShareSlug(window.location.pathname)
+  );
+
   const user = useAuthStore((state) => state.user);
   const isBootstrapping = useAuthStore((state) => state.isBootstrapping);
   const bootstrapAuth = useAuthStore((state) => state.bootstrapAuth);
@@ -16,8 +26,32 @@ export default function App() {
   const clearActiveProject = useSchemaStore((state) => state.clearActiveProject);
 
   useEffect(() => {
-    bootstrapAuth();
-  }, [bootstrapAuth]);
+    const handlePopState = () => {
+      setShareSlugRoute(extractShareSlug(window.location.pathname));
+    };
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, []);
+
+  useEffect(() => {
+    if (!shareSlugRoute) {
+      bootstrapAuth();
+    }
+  }, [shareSlugRoute, bootstrapAuth]);
+
+  const navigateToShare = (slug) => {
+    window.history.pushState({}, '', `/share/${encodeURIComponent(slug)}`);
+    setShareSlugRoute(slug);
+  };
+
+  const navigateHome = () => {
+    window.history.pushState({}, '', '/');
+    setShareSlugRoute(null);
+  };
+
+  if (shareSlugRoute) {
+    return <ShareViewPage slug={shareSlugRoute} onNavigateHome={navigateHome} />;
+  }
 
   if (isBootstrapping) {
     return (
@@ -38,5 +72,10 @@ export default function App() {
     return <DashboardPage onOpenProject={(project) => loadProject(project)} />;
   }
 
-  return <EditorPage onBackToDashboard={() => clearActiveProject()} />;
+  return (
+    <EditorPage
+      onBackToDashboard={() => clearActiveProject()}
+      onPreviewShare={(slug) => navigateToShare(slug)}
+    />
+  );
 }

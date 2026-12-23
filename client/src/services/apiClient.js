@@ -84,3 +84,35 @@ export const projectsApi = {
   update: (id, payload) => request(`/projects/${encodeURIComponent(id)}`, { method: 'PUT', body: payload }),
   remove: (id) => request(`/projects/${encodeURIComponent(id)}`, { method: 'DELETE' }),
 };
+
+export const templatesApi = {
+  list: () => request('/templates', { auth: false }),
+};
+
+export const snapshotsApi = {
+  list: (projectId) => request(`/projects/${encodeURIComponent(projectId)}/snapshots`),
+  create: (projectId, payload) =>
+    request(`/projects/${encodeURIComponent(projectId)}/snapshots`, {
+      method: 'POST',
+      body: payload,
+    }),
+  restore: (projectId, snapshotId) =>
+    request(
+      `/projects/${encodeURIComponent(projectId)}/snapshots/${encodeURIComponent(snapshotId)}/restore`,
+      { method: 'POST' }
+    ),
+  remove: (projectId, snapshotId) =>
+    request(
+      `/projects/${encodeURIComponent(projectId)}/snapshots/${encodeURIComponent(snapshotId)}`,
+      { method: 'DELETE' }
+    ),
+};
+
+export const shareApi = {
+  toggleShare: (projectId, isPublic) =>
+    request(`/projects/${encodeURIComponent(projectId)}/share`, {
+      method: 'POST',
+      body: { isPublic },
+    }),
+  getPublic: (slug) => request(`/share/${encodeURIComponent(slug)}`, { auth: false }),
+};

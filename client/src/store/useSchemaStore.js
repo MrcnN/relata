@@ -82,6 +82,8 @@ export const useSchemaStore = create((set, get) => ({
   activeProjectId: null,
   projectName: '',
   projectDescription: '',
+  shareSlug: null,
+  isPublic: false,
   tables: [],
   relations: [],
   selectedId: null,
@@ -102,6 +104,8 @@ export const useSchemaStore = create((set, get) => ({
       activeProjectId: project.id,
       projectName: project.name || 'Adsız Proje',
       projectDescription: project.description || '',
+      shareSlug: project.shareSlug || null,
+      isPublic: Boolean(project.isPublic),
       tables: Array.isArray(schema.tables) ? schema.tables : [],
       relations: Array.isArray(schema.relations) ? schema.relations : [],
       dialect: normalizeDialect(project.dialect),
@@ -116,11 +120,19 @@ export const useSchemaStore = create((set, get) => ({
     });
   },
 
+  setShareState: ({ shareSlug, isPublic }) =>
+    set({
+      shareSlug: shareSlug || null,
+      isPublic: Boolean(isPublic),
+    }),
+
   clearActiveProject: () =>
     set({
       activeProjectId: null,
       projectName: '',
       projectDescription: '',
+      shareSlug: null,
+      isPublic: false,
       tables: [],
       relations: [],
       selectedId: null,

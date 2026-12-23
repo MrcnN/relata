@@ -4,11 +4,13 @@ import {
   Code2,
   Database,
   FolderInput,
+  History,
   Loader2,
   LogOut,
   Moon,
   PanelRight,
   Save,
+  Share2,
   Sun,
 } from 'lucide-react';
 import { useAuthStore } from '../../store/useAuthStore.js';
@@ -23,6 +25,8 @@ export function Navbar({
   onToggleInspector,
   onOpenSqlDrawer,
   onOpenImportExport,
+  onOpenSnapshots,
+  onOpenShare,
   onSaveProject,
   onBackToDashboard,
 }) {
@@ -96,6 +100,28 @@ export function Navbar({
       </div>
 
       <div className="flex shrink-0 items-center gap-2">
+        <button
+          type="button"
+          onClick={onOpenSnapshots}
+          title="Sürüm Geçmişi (Snapshots)"
+          aria-label="Sürüm Geçmişi"
+          className="inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md border border-relata-dark-grid bg-relata-dark-canvas px-2.5 text-xs font-medium text-relata-white/90 transition-colors hover:border-relata-blue hover:text-relata-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-relata-blue"
+        >
+          <History className="h-3.5 w-3.5 text-relata-eyebrow" aria-hidden="true" />
+          <span className="hidden xl:inline">Sürümler</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={onOpenShare}
+          title="Salt-okunur paylaşım bağlantısı"
+          aria-label="Projeyi Paylaş"
+          className="inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md border border-relata-dark-grid bg-relata-dark-canvas px-2.5 text-xs font-medium text-relata-white/90 transition-colors hover:border-relata-blue hover:text-relata-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-relata-blue"
+        >
+          <Share2 className="h-3.5 w-3.5 text-relata-eyebrow" aria-hidden="true" />
+          <span className="hidden xl:inline">Paylaş</span>
+        </button>
+
         <button
           type="button"
           onClick={onOpenImportExport}

@@ -19,15 +19,29 @@ const TOKEN_CLASSES = {
 
 /**
  * Diyalekt sekmeli, syntax renklendirmeli, kopyala/indir özellikli canlı SQL önizleme çekmecesi.
+ * Salt-okunur paylaşım görünümünden overrideProps verilerek de kullanılabilir.
  */
-export function SqlPreviewDrawer({ isOpen, onClose, onOpenDiagnostics }) {
+export function SqlPreviewDrawer({
+  isOpen,
+  onClose,
+  onOpenDiagnostics,
+  overrideTables,
+  overrideRelations,
+  overrideDialect,
+  onOverrideDialectChange,
+}) {
   const [copied, setCopied] = useState(false);
   const [copyError, setCopyError] = useState('');
 
-  const tables = useSchemaStore((state) => state.tables);
-  const relations = useSchemaStore((state) => state.relations);
-  const dialect = useSchemaStore((state) => state.dialect);
-  const setDialect = useSchemaStore((state) => state.setDialect);
+  const storeTables = useSchemaStore((state) => state.tables);
+  const storeRelations = useSchemaStore((state) => state.relations);
+  const storeDialect = useSchemaStore((state) => state.dialect);
+  const setStoreDialect = useSchemaStore((state) => state.setDialect);
+
+  const tables = overrideTables ?? storeTables;
+  const relations = overrideRelations ?? storeRelations;
+  const dialect = overrideDialect ?? storeDialect;
+  const setDialect = onOverrideDialectChange ?? setStoreDialect;
 
   const validation = useMemo(() => validateSchema(tables, relations), [tables, relations]);
   const sqlText = useMemo(

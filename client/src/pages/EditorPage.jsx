@@ -5,6 +5,8 @@ import { InspectorPanel } from '../components/layout/InspectorPanel.jsx';
 import { LeftToolbar } from '../components/layout/LeftToolbar.jsx';
 import { Navbar } from '../components/layout/Navbar.jsx';
 import { ImportExportModal } from '../components/sql/ImportExportModal.jsx';
+import { ShareProjectModal } from '../components/sql/ShareProjectModal.jsx';
+import { SnapshotsDrawer } from '../components/sql/SnapshotsDrawer.jsx';
 import { SqlPreviewDrawer } from '../components/sql/SqlPreviewDrawer.jsx';
 import { Button, Callout, Modal } from '../components/ui/index.js';
 import { useSchemaStore } from '../store/useSchemaStore.js';
@@ -23,11 +25,13 @@ function isEditableElement(target) {
 /**
  * Relata ana ER Diyagram editör sayfası (SQL Server proje senkronizasyonlu).
  */
-export function EditorPage({ onBackToDashboard }) {
+export function EditorPage({ onBackToDashboard, onPreviewShare }) {
   const [inspectorTab, setInspectorTab] = useState('properties');
   const [isInspectorOpen, setIsInspectorOpen] = useState(true);
   const [isSqlDrawerOpen, setIsSqlDrawerOpen] = useState(false);
   const [isImportExportOpen, setIsImportExportOpen] = useState(false);
+  const [isSnapshotsOpen, setIsSnapshotsOpen] = useState(false);
+  const [isShareModalOpen, setIsShareModalOpen] = useState(false);
   const [pendingDeleteTable, setPendingDeleteTable] = useState(null);
 
   const activeProjectId = useSchemaStore((state) => state.activeProjectId);
@@ -129,6 +133,8 @@ export function EditorPage({ onBackToDashboard }) {
           onToggleInspector={() => setIsInspectorOpen((prev) => !prev)}
           onOpenSqlDrawer={() => setIsSqlDrawerOpen(true)}
           onOpenImportExport={() => setIsImportExportOpen(true)}
+          onOpenSnapshots={() => setIsSnapshotsOpen(true)}
+          onOpenShare={() => setIsShareModalOpen(true)}
           onSaveProject={triggerSave}
           onBackToDashboard={handleBackToDashboard}
         />
@@ -212,6 +218,17 @@ export function EditorPage({ onBackToDashboard }) {
         <ImportExportModal
           isOpen={isImportExportOpen}
           onClose={() => setIsImportExportOpen(false)}
+        />
+
+        <SnapshotsDrawer
+          isOpen={isSnapshotsOpen}
+          onClose={() => setIsSnapshotsOpen(false)}
+        />
+
+        <ShareProjectModal
+          isOpen={isShareModalOpen}
+          onClose={() => setIsShareModalOpen(false)}
+          onPreviewShare={onPreviewShare}
         />
       </div>
     </ReactFlowProvider>
