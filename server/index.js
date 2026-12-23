@@ -8,6 +8,9 @@ import { errorHandler, notFoundHandler } from './middleware/errorHandler.js';
 import { apiLimiter } from './middleware/rateLimiter.js';
 import authRoutes from './routes/auth.js';
 import projectRoutes from './routes/projects.js';
+import shareRoutes from './routes/share.js';
+import snapshotRoutes from './routes/snapshots.js';
+import templateRoutes from './routes/templates.js';
 
 const app = express();
 const PORT = Number(process.env.PORT) || 3001;
@@ -44,7 +47,10 @@ app.get('/api/health', async (_req, res) => {
 });
 
 app.use('/api/auth', authRoutes);
+app.use('/api/templates', templateRoutes);
+app.use('/api/projects/:projectId/snapshots', snapshotRoutes);
 app.use('/api/projects', projectRoutes);
+app.use('/api/share', shareRoutes);
 
 app.use(notFoundHandler);
 app.use(errorHandler);

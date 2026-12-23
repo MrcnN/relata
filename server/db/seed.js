@@ -25,18 +25,61 @@ function col(name, type = 'UUID', extra = {}) {
   };
 }
 
-function buildEcommerceSchema() {
+function rel(sourceTableId, sourceColumnId, targetTableId, targetColumnId, cardinality = '1:N', onDelete = 'CASCADE') {
+  return {
+    id: crypto.randomUUID(),
+    sourceTableId,
+    sourceColumnId,
+    targetTableId,
+    targetColumnId,
+    cardinality,
+    onDelete,
+    onUpdate: 'NO ACTION',
+  };
+}
+
+function buildEcommerceTemplateSchema() {
   const usersId = col('id', 'UUID', { isPk: true, isNotNull: true });
   const users = {
     id: crypto.randomUUID(),
     name: 'users',
     accent: 'navy',
-    position: { x: 80, y: 100 },
+    position: { x: 60, y: 80 },
     columns: [
       usersId,
       col('email', 'VARCHAR', { typeParam: '255', isUnique: true, isNotNull: true }),
       col('full_name', 'VARCHAR', { typeParam: '120', isNotNull: true }),
       col('created_at', 'TIMESTAMP', { isNotNull: true, defaultValue: 'NOW()' }),
+    ],
+  };
+
+  const catId = col('id', 'INT', { isPk: true, isAutoIncrement: true, isNotNull: true });
+  const categories = {
+    id: crypto.randomUUID(),
+    name: 'categories',
+    accent: 'slate',
+    position: { x: 60, y: 340 },
+    columns: [
+      catId,
+      col('slug', 'VARCHAR', { typeParam: '100', isUnique: true, isNotNull: true }),
+      col('name', 'VARCHAR', { typeParam: '120', isNotNull: true }),
+    ],
+  };
+
+  const productsId = col('id', 'UUID', { isPk: true, isNotNull: true });
+  const productsCatId = col('category_id', 'INT', { isFk: true, isNotNull: true, isIndexed: true });
+  const products = {
+    id: crypto.randomUUID(),
+    name: 'products',
+    accent: 'green',
+    position: { x: 430, y: 340 },
+    columns: [
+      productsId,
+      productsCatId,
+      col('sku', 'VARCHAR', { typeParam: '64', isUnique: true, isNotNull: true }),
+      col('title', 'VARCHAR', { typeParam: '180', isNotNull: true }),
+      col('price', 'DECIMAL', { typeParam: '10,2', isNotNull: true }),
+      col('stock', 'INT', { isNotNull: true, defaultValue: '0' }),
     ],
   };
 
@@ -46,7 +89,7 @@ function buildEcommerceSchema() {
     id: crypto.randomUUID(),
     name: 'orders',
     accent: 'blue',
-    position: { x: 450, y: 80 },
+    position: { x: 430, y: 60 },
     columns: [
       ordersId,
       ordersUserId,
@@ -56,28 +99,13 @@ function buildEcommerceSchema() {
     ],
   };
 
-  const productsId = col('id', 'UUID', { isPk: true, isNotNull: true });
-  const products = {
-    id: crypto.randomUUID(),
-    name: 'products',
-    accent: 'green',
-    position: { x: 80, y: 360 },
-    columns: [
-      productsId,
-      col('sku', 'VARCHAR', { typeParam: '64', isUnique: true, isNotNull: true }),
-      col('title', 'VARCHAR', { typeParam: '180', isNotNull: true }),
-      col('price', 'DECIMAL', { typeParam: '10,2', isNotNull: true }),
-      col('stock', 'INT', { isNotNull: true, defaultValue: '0' }),
-    ],
-  };
-
   const itemOrderId = col('order_id', 'UUID', { isPk: true, isFk: true, isNotNull: true });
   const itemProductId = col('product_id', 'UUID', { isPk: true, isFk: true, isNotNull: true });
   const orderItems = {
     id: crypto.randomUUID(),
     name: 'order_items',
     accent: 'amber',
-    position: { x: 450, y: 360 },
+    position: { x: 800, y: 200 },
     columns: [
       itemOrderId,
       itemProductId,
@@ -87,67 +115,84 @@ function buildEcommerceSchema() {
   };
 
   return {
-    tables: [users, orders, products, orderItems],
+    tables: [users, categories, products, orders, orderItems],
     relations: [
-      {
-        id: crypto.randomUUID(),
-        sourceTableId: orders.id,
-        sourceColumnId: ordersUserId.id,
-        targetTableId: users.id,
-        targetColumnId: usersId.id,
-        cardinality: '1:N',
-        onDelete: 'CASCADE',
-        onUpdate: 'CASCADE',
-      },
-      {
-        id: crypto.randomUUID(),
-        sourceTableId: orderItems.id,
-        sourceColumnId: itemOrderId.id,
-        targetTableId: orders.id,
-        targetColumnId: ordersId.id,
-        cardinality: '1:N',
-        onDelete: 'CASCADE',
-        onUpdate: 'CASCADE',
-      },
-      {
-        id: crypto.randomUUID(),
-        sourceTableId: orderItems.id,
-        sourceColumnId: itemProductId.id,
-        targetTableId: products.id,
-        targetColumnId: productsId.id,
-        cardinality: '1:N',
-        onDelete: 'NO ACTION',
-        onUpdate: 'NO ACTION',
-      },
+      rel(orders.id, ordersUserId.id, users.id, usersId.id, '1:N', 'CASCADE'),
+      rel(products.id, productsCatId.id, categories.id, catId.id, '1:N', 'NO ACTION'),
+      rel(orderItems.id, itemOrderId.id, orders.id, ordersId.id, '1:N', 'CASCADE'),
+      rel(orderItems.id, itemProductId.id, products.id, productsId.id, '1:N', 'NO ACTION'),
     ],
   };
 }
 
-function buildSaasStarterSchema() {
-  const wsId = col('id', 'UUID', { isPk: true, isNotNull: true });
-  const workspaces = {
+function buildSaasMultiTenantTemplateSchema() {
+  const tenantId = col('id', 'UUID', { isPk: true, isNotNull: true });
+  const tenants = {
     id: crypto.randomUUID(),
-    name: 'workspaces',
+    name: 'tenants',
     accent: 'navy',
-    position: { x: 100, y: 120 },
+    position: { x: 70, y: 120 },
     columns: [
-      wsId,
+      tenantId,
       col('slug', 'VARCHAR', { typeParam: '80', isUnique: true, isNotNull: true }),
-      col('name', 'VARCHAR', { typeParam: '120', isNotNull: true }),
-      col('plan', 'VARCHAR', { typeParam: '32', isNotNull: true, defaultValue: "'free'" }),
+      col('name', 'VARCHAR', { typeParam: '140', isNotNull: true }),
+      col('plan', 'VARCHAR', { typeParam: '32', isNotNull: true, defaultValue: "'starter'" }),
       col('created_at', 'TIMESTAMP', { isNotNull: true, defaultValue: 'NOW()' }),
     ],
   };
 
-  const apiKeyWsId = col('workspace_id', 'UUID', { isFk: true, isNotNull: true, isIndexed: true });
+  const userId = col('id', 'UUID', { isPk: true, isNotNull: true });
+  const users = {
+    id: crypto.randomUUID(),
+    name: 'users',
+    accent: 'slate',
+    position: { x: 70, y: 380 },
+    columns: [
+      userId,
+      col('email', 'VARCHAR', { typeParam: '255', isUnique: true, isNotNull: true }),
+      col('name', 'VARCHAR', { typeParam: '120', isNotNull: true }),
+      col('created_at', 'TIMESTAMP', { isNotNull: true, defaultValue: 'NOW()' }),
+    ],
+  };
+
+  const memTenantId = col('tenant_id', 'UUID', { isPk: true, isFk: true, isNotNull: true });
+  const memUserId = col('user_id', 'UUID', { isPk: true, isFk: true, isNotNull: true });
+  const memberships = {
+    id: crypto.randomUUID(),
+    name: 'memberships',
+    accent: 'green',
+    position: { x: 450, y: 320 },
+    columns: [
+      memTenantId,
+      memUserId,
+      col('role', 'VARCHAR', { typeParam: '32', isNotNull: true, defaultValue: "'member'" }),
+      col('created_at', 'TIMESTAMP', { isNotNull: true, defaultValue: 'NOW()' }),
+    ],
+  };
+
+  const subTenantId = col('tenant_id', 'UUID', { isFk: true, isUnique: true, isNotNull: true });
+  const subscriptions = {
+    id: crypto.randomUUID(),
+    name: 'subscriptions',
+    accent: 'amber',
+    position: { x: 450, y: 70 },
+    columns: [
+      col('id', 'UUID', { isPk: true, isNotNull: true }),
+      subTenantId,
+      col('status', 'VARCHAR', { typeParam: '32', isNotNull: true, defaultValue: "'active'" }),
+      col('renews_at', 'TIMESTAMP', { isNotNull: true }),
+    ],
+  };
+
+  const keyTenantId = col('tenant_id', 'UUID', { isFk: true, isNotNull: true, isIndexed: true });
   const apiKeys = {
     id: crypto.randomUUID(),
     name: 'api_keys',
     accent: 'blue',
-    position: { x: 470, y: 120 },
+    position: { x: 820, y: 120 },
     columns: [
       col('id', 'UUID', { isPk: true, isNotNull: true }),
-      apiKeyWsId,
+      keyTenantId,
       col('label', 'VARCHAR', { typeParam: '100', isNotNull: true }),
       col('key_hash', 'TEXT', { isUnique: true, isNotNull: true }),
       col('is_active', 'BOOLEAN', { isNotNull: true, defaultValue: 'TRUE' }),
@@ -156,29 +201,176 @@ function buildSaasStarterSchema() {
   };
 
   return {
-    tables: [workspaces, apiKeys],
+    tables: [tenants, users, memberships, subscriptions, apiKeys],
     relations: [
-      {
-        id: crypto.randomUUID(),
-        sourceTableId: apiKeys.id,
-        sourceColumnId: apiKeyWsId.id,
-        targetTableId: workspaces.id,
-        targetColumnId: wsId.id,
-        cardinality: '1:N',
-        onDelete: 'CASCADE',
-        onUpdate: 'CASCADE',
-      },
+      rel(memberships.id, memTenantId.id, tenants.id, tenantId.id, '1:N', 'CASCADE'),
+      rel(memberships.id, memUserId.id, users.id, userId.id, '1:N', 'CASCADE'),
+      rel(subscriptions.id, subTenantId.id, tenants.id, tenantId.id, '1:1', 'CASCADE'),
+      rel(apiKeys.id, keyTenantId.id, tenants.id, tenantId.id, '1:N', 'CASCADE'),
     ],
   };
 }
 
+function buildBlogCmsTemplateSchema() {
+  const authorId = col('id', 'UUID', { isPk: true, isNotNull: true });
+  const authors = {
+    id: crypto.randomUUID(),
+    name: 'authors',
+    accent: 'navy',
+    position: { x: 60, y: 90 },
+    columns: [
+      authorId,
+      col('username', 'VARCHAR', { typeParam: '60', isUnique: true, isNotNull: true }),
+      col('display_name', 'VARCHAR', { typeParam: '120', isNotNull: true }),
+      col('bio', 'TEXT'),
+    ],
+  };
+
+  const catId = col('id', 'INT', { isPk: true, isAutoIncrement: true, isNotNull: true });
+  const categories = {
+    id: crypto.randomUUID(),
+    name: 'categories',
+    accent: 'slate',
+    position: { x: 60, y: 340 },
+    columns: [
+      catId,
+      col('slug', 'VARCHAR', { typeParam: '80', isUnique: true, isNotNull: true }),
+      col('title', 'VARCHAR', { typeParam: '100', isNotNull: true }),
+    ],
+  };
+
+  const postId = col('id', 'UUID', { isPk: true, isNotNull: true });
+  const postAuthorId = col('author_id', 'UUID', { isFk: true, isNotNull: true, isIndexed: true });
+  const postCatId = col('category_id', 'INT', { isFk: true, isIndexed: true });
+  const posts = {
+    id: crypto.randomUUID(),
+    name: 'posts',
+    accent: 'blue',
+    position: { x: 430, y: 120 },
+    columns: [
+      postId,
+      postAuthorId,
+      postCatId,
+      col('slug', 'VARCHAR', { typeParam: '180', isUnique: true, isNotNull: true }),
+      col('title', 'VARCHAR', { typeParam: '220', isNotNull: true }),
+      col('body', 'TEXT', { isNotNull: true }),
+      col('is_published', 'BOOLEAN', { isNotNull: true, defaultValue: 'FALSE' }),
+      col('created_at', 'TIMESTAMP', { isNotNull: true, defaultValue: 'NOW()' }),
+    ],
+  };
+
+  const tagId = col('id', 'INT', { isPk: true, isAutoIncrement: true, isNotNull: true });
+  const tags = {
+    id: crypto.randomUUID(),
+    name: 'tags',
+    accent: 'amber',
+    position: { x: 820, y: 360 },
+    columns: [
+      tagId,
+      col('name', 'VARCHAR', { typeParam: '60', isUnique: true, isNotNull: true }),
+    ],
+  };
+
+  const ptPostId = col('post_id', 'UUID', { isPk: true, isFk: true, isNotNull: true });
+  const ptTagId = col('tag_id', 'INT', { isPk: true, isFk: true, isNotNull: true });
+  const postTags = {
+    id: crypto.randomUUID(),
+    name: 'post_tags',
+    accent: 'green',
+    position: { x: 430, y: 400 },
+    columns: [ptPostId, ptTagId],
+  };
+
+  const commentPostId = col('post_id', 'UUID', { isFk: true, isNotNull: true, isIndexed: true });
+  const comments = {
+    id: crypto.randomUUID(),
+    name: 'comments',
+    accent: 'slate',
+    position: { x: 820, y: 90 },
+    columns: [
+      col('id', 'UUID', { isPk: true, isNotNull: true }),
+      commentPostId,
+      col('author_name', 'VARCHAR', { typeParam: '100', isNotNull: true }),
+      col('content', 'TEXT', { isNotNull: true }),
+      col('created_at', 'TIMESTAMP', { isNotNull: true, defaultValue: 'NOW()' }),
+    ],
+  };
+
+  return {
+    tables: [authors, categories, posts, tags, postTags, comments],
+    relations: [
+      rel(posts.id, postAuthorId.id, authors.id, authorId.id, '1:N', 'CASCADE'),
+      rel(posts.id, postCatId.id, categories.id, catId.id, '1:N', 'SET NULL'),
+      rel(postTags.id, ptPostId.id, posts.id, postId.id, '1:N', 'CASCADE'),
+      rel(postTags.id, ptTagId.id, tags.id, tagId.id, '1:N', 'CASCADE'),
+      rel(comments.id, commentPostId.id, posts.id, postId.id, '1:N', 'CASCADE'),
+    ],
+  };
+}
+
+function getTemplateDefinitions() {
+  return [
+    {
+      slug: 'ecommerce',
+      name: 'E-Ticaret Çekirdek Şeması',
+      category: 'Ticaret',
+      description: 'Kullanıcılar, kategoriler, ürünler, siparişler ve sipariş kalemlerinden oluşan ilişkisel model.',
+      dialect: 'tsql',
+      sortOrder: 1,
+      schema: buildEcommerceTemplateSchema(),
+    },
+    {
+      slug: 'saas-multi-tenant',
+      name: 'SaaS Multi-Tenant',
+      category: 'SaaS',
+      description: 'Kiracılar, kullanıcı üyelikleri, 1:1 abonelikler ve API anahtarları mimarisi.',
+      dialect: 'tsql',
+      sortOrder: 2,
+      schema: buildSaasMultiTenantTemplateSchema(),
+    },
+    {
+      slug: 'blog-cms',
+      name: 'Blog / CMS',
+      category: 'İçerik',
+      description: 'Yazarlar, yazılar, kategoriler, N:M etiket ara tablosu ve yorumlar şeması.',
+      dialect: 'tsql',
+      sortOrder: 3,
+      schema: buildBlogCmsTemplateSchema(),
+    },
+  ];
+}
+
 /**
- * Gerçek SQL Server veritabanına Demo kullanıcısını ve başlangıç projelerini ekler (idempotent).
+ * 3 hazır şema şablonunu ve Demo kullanıcısını gerçek SQL Server veritabanına ekler (idempotent).
  */
 export async function seedDemoData() {
   const passwordHash = await bcrypt.hash('Demo1234!', 10);
+  const templates = getTemplateDefinitions();
 
   return withTransaction(async (runTx) => {
+    for (const tpl of templates) {
+      const existingTpl = await runTx(
+        'SELECT id FROM dbo.schema_templates WHERE slug = @slug',
+        [['slug', sql.NVarChar(64), tpl.slug]]
+      );
+
+      if (existingTpl.recordset.length === 0) {
+        await runTx(
+          `INSERT INTO dbo.schema_templates (slug, name, category, description, dialect, schema_json, sort_order)
+           VALUES (@slug, @name, @category, @description, @dialect, @schemaJson, @sortOrder)`,
+          [
+            ['slug', sql.NVarChar(64), tpl.slug],
+            ['name', sql.NVarChar(120), tpl.name],
+            ['category', sql.NVarChar(60), tpl.category],
+            ['description', sql.NVarChar(sql.MAX), tpl.description],
+            ['dialect', sql.NVarChar(20), tpl.dialect],
+            ['schemaJson', sql.NVarChar(sql.MAX), JSON.stringify(tpl.schema)],
+            ['sortOrder', sql.Int, tpl.sortOrder],
+          ]
+        );
+      }
+    }
+
     const foundUser = await runTx(
       `SELECT id, email, name, is_demo, created_at
        FROM dbo.users
@@ -207,8 +399,8 @@ export async function seedDemoData() {
     );
 
     if (existingProjects.recordset[0].count === 0) {
-      const ecommerceSchema = buildEcommerceSchema();
-      const saasSchema = buildSaasStarterSchema();
+      const ecommerce = templates[0];
+      const saas = templates[1];
 
       const insertedFirst = await runTx(
         `INSERT INTO dbo.projects (user_id, name, description, dialect, schema_json)
@@ -216,14 +408,10 @@ export async function seedDemoData() {
          VALUES (@userId, @name, @description, @dialect, @schemaJson)`,
         [
           ['userId', sql.UniqueIdentifier, demoUser.id],
-          ['name', sql.NVarChar(160), 'E-Ticaret Çekirdek Şeması'],
-          [
-            'description',
-            sql.NVarChar(sql.MAX),
-            'Kullanıcılar, siparişler, ürünler ve sipariş kalemlerinden oluşan ilişkisel model.',
-          ],
-          ['dialect', sql.NVarChar(20), 'tsql'],
-          ['schemaJson', sql.NVarChar(sql.MAX), JSON.stringify(ecommerceSchema)],
+          ['name', sql.NVarChar(160), ecommerce.name],
+          ['description', sql.NVarChar(sql.MAX), ecommerce.description],
+          ['dialect', sql.NVarChar(20), ecommerce.dialect],
+          ['schemaJson', sql.NVarChar(sql.MAX), JSON.stringify(ecommerce.schema)],
         ]
       );
 
@@ -232,14 +420,10 @@ export async function seedDemoData() {
          VALUES (@userId, @name, @description, @dialect, @schemaJson)`,
         [
           ['userId', sql.UniqueIdentifier, demoUser.id],
-          ['name', sql.NVarChar(160), 'SaaS Çalışma Alanı'],
-          [
-            'description',
-            sql.NVarChar(sql.MAX),
-            'Çok kiracılı çalışma alanı ve API anahtarları başlangıç şeması.',
-          ],
-          ['dialect', sql.NVarChar(20), 'tsql'],
-          ['schemaJson', sql.NVarChar(sql.MAX), JSON.stringify(saasSchema)],
+          ['name', sql.NVarChar(160), saas.name],
+          ['description', sql.NVarChar(sql.MAX), saas.description],
+          ['dialect', sql.NVarChar(20), saas.dialect],
+          ['schemaJson', sql.NVarChar(sql.MAX), JSON.stringify(saas.schema)],
         ]
       );
 
@@ -250,8 +434,8 @@ export async function seedDemoData() {
           ['projectId', sql.UniqueIdentifier, insertedFirst.recordset[0].id],
           ['createdBy', sql.UniqueIdentifier, demoUser.id],
           ['label', sql.NVarChar(160), 'İlk Veritabanı Kurulumu'],
-          ['dialect', sql.NVarChar(20), 'tsql'],
-          ['schemaJson', sql.NVarChar(sql.MAX), JSON.stringify(ecommerceSchema)],
+          ['dialect', sql.NVarChar(20), ecommerce.dialect],
+          ['schemaJson', sql.NVarChar(sql.MAX), JSON.stringify(ecommerce.schema)],
         ]
       );
     }
@@ -267,7 +451,7 @@ if (isDirectExecution) {
   await import('dotenv/config');
   seedDemoData()
     .then(async (user) => {
-      console.log(`Demo verisi SQL Server'a eklendi: ${user.email}`);
+      console.log(`Demo ve şablon verisi SQL Server'a eklendi: ${user.email}`);
       await closePool();
     })
     .catch(async (error) => {

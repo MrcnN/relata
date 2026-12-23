@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import { Router } from 'express';
 import { query, sql } from '../db/pool.js';
 import { requireAuth } from '../middleware/authMiddleware.js';
@@ -5,6 +6,23 @@ import { requireAuth } from '../middleware/authMiddleware.js';
 const router = Router();
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const VALID_DIALECTS = new Set(['postgres', 'mysql', 'tsql']);
+
+function createShareSlug(name) {
+  const normalized = String(name || 'relata')
+    .replace(/ğ/gi, 'g')
+    .replace(/ü/gi, 'u')
+    .replace(/ş/gi, 's')
+    .replace(/ı/gi, 'i')
+    .replace(/İ/g, 'i')
+    .replace(/ö/gi, 'o')
+    .replace(/ç/gi, 'c')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 24);
+  const suffix = crypto.randomBytes(4).toString('hex');
+  return `${normalized || 'sema'}-${suffix}`;
+}
 
 function parseSchemaJson(raw) {
   if (!raw) return { tables: [], relations: [] };
@@ -227,6 +245,57 @@ router.delete('/:id', async (req, res, next) => {
     }
 
     return res.json({ ok: true, deletedId: deleted.recordset[0].id });
+  } catch (error) {
+    return next(error);
+  }
+});
+
+router.post('/:id/share', async (req, res, next) => {
+  try {
+    const { id } = req.params;
+    if (!UUID_REGEX.test(id)) {
+      return res.status(400).json({ ok: false, message: 'Geçersiz proje kimliği.' });
+    }
+
+    const existingRes = await query(
+      `SELECT id, name, share_slug, is_public
+       FROM dbo.projects
+       WHERE id = @id AND user_id = @userId`,
+      [
+        ['id', sql.UniqueIdentifier, id],
+        ['userId', sql.UniqueIdentifier, req.user.id],
+      ]
+    );
+
+    if (existingRes.recordset.length === 0) {
+      return res.status(404).json({ ok: false, message: 'Proje bulunamadı.' });
+    }
+
+    const current = existingRes.recordset[0];
+    const nextPublic =
+      typeof req.body?.isPublic === 'boolean' ? req.body.isPublic : !Boolean(current.is_public);
+    const nextSlug = current.share_slug || (nextPublic ? createShareSlug(current.name) : null);
+
+    const updated = await query(
+      `UPDATE dbo.projects
+       SET is_public = @isPublic,
+           share_slug = @shareSlug,
+           updated_at = SYSUTCDATETIME()
+       OUTPUT INSERTED.id, INSERTED.user_id, INSERTED.name, INSERTED.description, INSERTED.dialect,
+              INSERTED.schema_json, INSERTED.share_slug, INSERTED.is_public, INSERTED.created_at, INSERTED.updated_at
+       WHERE id = @id AND user_id = @userId`,
+      [
+        ['isPublic', sql.Bit, nextPublic ? 1 : 0],
+        ['shareSlug', sql.NVarChar(64), nextSlug],
+        ['id', sql.UniqueIdentifier, id],
+        ['userId', sql.UniqueIdentifier, req.user.id],
+      ]
+    );
+
+    return res.json({
+      ok: true,
+      project: serializeProject(updated.recordset[0]),
+    });
   } catch (error) {
     return next(error);
   }
