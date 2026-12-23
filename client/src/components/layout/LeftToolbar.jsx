@@ -7,6 +7,7 @@ import {
   MousePointer2,
   ShieldCheck,
   Table2,
+  Terminal,
 } from 'lucide-react';
 
 /**
@@ -16,6 +17,7 @@ import {
 export function LeftToolbar({
   isMssqlOpen,
   onToggleMssql,
+  onOpenQueryConsole,
   onAddTable,
   onAutoLayout,
   onOpenImportExport,
@@ -44,6 +46,16 @@ export function LeftToolbar({
         >
           <Database className="h-3.5 w-3.5" aria-hidden="true" />
           <span className="mt-0.5 leading-none">MSSQL</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={onOpenQueryConsole}
+          title="SQL Server Sorgu Konsolu"
+          aria-label="SQL Server Sorgu Konsolu"
+          className="flex h-9 w-9 items-center justify-center rounded-lg border border-transparent text-relata-white/80 transition-colors hover:border-relata-dark-grid hover:bg-relata-dark-canvas hover:text-relata-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-relata-blue"
+        >
+          <Terminal className="h-4 w-4" aria-hidden="true" />
         </button>
 
         <div className="my-0.5 h-px w-7 bg-relata-dark-grid/60" aria-hidden="true" />

@@ -10,6 +10,7 @@ import {
   Server,
   Settings2,
   Table2,
+  Terminal,
   Upload,
   X,
 } from 'lucide-react';
@@ -36,6 +37,7 @@ export function MssqlExplorerPanel({
   onChangeDatabase,
   refreshSignal,
   onOpenTableData,
+  onOpenQueryConsole,
   onClose,
 }) {
   const { fitView } = useReactFlow();
@@ -569,6 +571,17 @@ export function MssqlExplorerPanel({
           >
             <Upload className="h-3.5 w-3.5 text-relata-blue" aria-hidden="true" />
             <span>Tuvali SQL Server&apos;a Uygula</span>
+          </Button>
+
+          <Button
+            variant="secondary"
+            size="sm"
+            fullWidth
+            disabled={!selectedDatabase}
+            onClick={onOpenQueryConsole}
+          >
+            <Terminal className="h-3.5 w-3.5 text-relata-navy" aria-hidden="true" />
+            <span>SQL Sorgu Konsolu</span>
           </Button>
 
           {isSystemDbSelected ? (

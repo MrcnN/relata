@@ -126,10 +126,17 @@ export const mssqlApi = {
       method: 'POST',
       body: { connection, database, tables, relations },
     }),
-  fetchRows: (connection, database, schema, table, limit = 100) =>
-    request('/mssql/rows', {
+  fetchRows: (connection, database, schema, table, options = {}) => {
+    const opts = typeof options === 'number' ? { limit: options } : options || {};
+    return request('/mssql/rows', {
       method: 'POST',
-      body: { connection, database, schema, table, limit },
+      body: { connection, database, schema, table, ...opts },
+    });
+  },
+  executeQuery: (connection, database, sqlText, maxRows = 200) =>
+    request('/mssql/query', {
+      method: 'POST',
+      body: { connection, database, sqlText, maxRows },
     }),
   insertRow: (connection, database, schema, table, values) =>
     request('/mssql/rows/insert', {

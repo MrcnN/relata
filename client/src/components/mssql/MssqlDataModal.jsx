@@ -1,34 +1,25 @@
-import { Check, Pencil, Plus, RefreshCw, Table, Trash2, X } from 'lucide-react';
+import {
+  ArrowDown,
+  ArrowUp,
+  ArrowUpDown,
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  Pencil,
+  Plus,
+  RefreshCw,
+  Search,
+  Table,
+  Trash2,
+  X,
+} from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { mssqlApi } from '../../services/apiClient.js';
 import { Badge, Button, Callout, Modal } from '../ui/index.js';
+import { formatEditableValue, formatSqlCellValue } from './mssqlFormatters.jsx';
 
 const INPUT_CLASS =
   'w-full rounded-md border border-relata-border-default bg-relata-white px-2.5 py-1.5 font-mono text-xs text-relata-text-primary focus:border-relata-blue focus:outline-none focus:ring-2 focus:ring-relata-blue/25';
-
-function formatCellValue(val) {
-  if (val === null || val === undefined) {
-    return <span className="italic text-relata-text-secondary">NULL</span>;
-  }
-  if (typeof val === 'boolean') {
-    return (
-      <span className="font-mono text-[11px] font-semibold text-relata-blue">
-        {val ? '1 (true)' : '0 (false)'}
-      </span>
-    );
-  }
-  if (typeof val === 'object') {
-    return JSON.stringify(val);
-  }
-  return String(val);
-}
-
-function formatEditableValue(val) {
-  if (val === null || val === undefined) return '';
-  if (typeof val === 'boolean') return val ? '1' : '0';
-  if (typeof val === 'object') return JSON.stringify(val);
-  return String(val);
-}
 
 function ColumnValueControl({ col, value, onChange, id, compact = false }) {
   const isBit = col.dataType?.toLowerCase() === 'bit';
@@ -74,11 +65,21 @@ function ColumnValueControl({ col, value, onChange, id, compact = false }) {
 }
 
 /**
- * Seçili SQL Server tablosunun satır verilerini görüntüleyen ve INSERT / UPDATE / DELETE yöneten modal.
+ * Seçili SQL Server tablosunun satır verilerini arama/sıralama/sayfalama ve INSERT / UPDATE / DELETE ile yöneten modal.
  */
 export function MssqlDataModal({ isOpen, onClose, target, connection, onRowInserted }) {
   const [columns, setColumns] = useState([]);
   const [rows, setRows] = useState([]);
+  const [totalCount, setTotalCount] = useState(0);
+  const [totalPages, setTotalPages] = useState(1);
+
+  const [searchInput, setSearchInput] = useState('');
+  const [activeSearch, setActiveSearch] = useState('');
+  const [orderBy, setOrderBy] = useState('');
+  const [orderDir, setOrderDir] = useState('ASC');
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(50);
+
   const [isLoading, setIsLoading] = useState(false);
   const [isInserting, setIsInserting] = useState(false);
   const [showInsertForm, setShowInsertForm] = useState(true);
@@ -105,10 +106,18 @@ export function MssqlDataModal({ isOpen, onClose, target, connection, onRowInser
         target.database,
         target.schema || 'dbo',
         target.table,
-        100
+        {
+          search: activeSearch,
+          orderBy,
+          orderDir,
+          page,
+          pageSize,
+        }
       );
       setColumns(data.columns || []);
       setRows(data.rows || []);
+      setTotalCount(Number(data.totalCount) ?? (data.rows?.length || 0));
+      setTotalPages(Math.max(1, Number(data.totalPages) || 1));
       setEditingRowIndex(null);
       setConfirmDeleteIndex(null);
     } catch (error) {
@@ -116,15 +125,25 @@ export function MssqlDataModal({ isOpen, onClose, target, connection, onRowInser
     } finally {
       setIsLoading(false);
     }
-  }, [connection, target]);
+  }, [connection, target, activeSearch, orderBy, orderDir, page, pageSize]);
 
   useEffect(() => {
     if (isOpen && target) {
+      setSearchInput('');
+      setActiveSearch('');
+      setOrderBy('');
+      setOrderDir('ASC');
+      setPage(1);
       setFormValues({});
       setEditingRowIndex(null);
       setConfirmDeleteIndex(null);
       setSuccessMessage('');
       setErrorMessage('');
+    }
+  }, [isOpen, target]);
+
+  useEffect(() => {
+    if (isOpen && target) {
       loadRows();
     }
   }, [isOpen, target, loadRows]);
@@ -139,6 +158,28 @@ export function MssqlDataModal({ isOpen, onClose, target, connection, onRowInser
       pkPayload[pkCol.name] = row[pkCol.name];
     }
     return pkPayload;
+  };
+
+  const handleSearchSubmit = (event) => {
+    event.preventDefault();
+    setPage(1);
+    setActiveSearch(searchInput.trim());
+  };
+
+  const handleClearSearch = () => {
+    setSearchInput('');
+    setPage(1);
+    setActiveSearch('');
+  };
+
+  const handleToggleSort = (colName) => {
+    setPage(1);
+    if (orderBy === colName) {
+      setOrderDir((prev) => (prev === 'ASC' ? 'DESC' : 'ASC'));
+    } else {
+      setOrderBy(colName);
+      setOrderDir('ASC');
+    }
   };
 
   const handleInsert = async (event) => {
@@ -246,22 +287,71 @@ export function MssqlDataModal({ isOpen, onClose, target, connection, onRowInser
       isOpen={isOpen}
       onClose={onClose}
       title={target ? `${target.database} · ${target.schema || 'dbo'}.${target.table}` : 'Tablo Verisi'}
-      description="Microsoft SQL Server üzerindeki canlı satırları görüntüleyin, ekleyin, güncelleyin veya silin."
+      description="Microsoft SQL Server üzerindeki canlı verileri arayın, sıralayın, ekleyin, güncelleyin veya silin."
       size="xl"
       footer={
-        <Button variant="secondary" onClick={onClose}>
-          Kapat
-        </Button>
+        <div className="flex w-full flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2 text-xs text-relata-text-secondary">
+            <span>Sayfa başı:</span>
+            <select
+              aria-label="Sayfa başına kayıt sayısı"
+              value={pageSize}
+              onChange={(e) => {
+                setPage(1);
+                setPageSize(Number(e.target.value));
+              }}
+              className="rounded border border-relata-border-default bg-relata-white px-2 py-1 font-mono text-xs text-relata-text-primary focus:border-relata-blue focus:outline-none"
+            >
+              {[25, 50, 100].map((sz) => (
+                <option key={sz} value={sz}>
+                  {sz}
+                </option>
+              ))}
+            </select>
+            <span className="font-mono">
+              Sayfa {page} / {totalPages} · Toplam {totalCount} kayıt
+            </span>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <Button
+              variant="secondary"
+              size="sm"
+              disabled={isLoading || page <= 1}
+              onClick={() => setPage((p) => Math.max(1, p - 1))}
+            >
+              <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Önceki</span>
+            </Button>
+            <Button
+              variant="secondary"
+              size="sm"
+              disabled={isLoading || page >= totalPages}
+              onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+            >
+              <span>Sonraki</span>
+              <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
+            </Button>
+            <Button variant="secondary" onClick={onClose}>
+              Kapat
+            </Button>
+          </div>
+        </div>
       }
     >
       <div className="space-y-4">
-        {/* Üst Araç Şeridi */}
+        {/* Üst Araç Şeridi: Arama + Yenile + Form Aç/Kapa */}
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-2 text-xs text-relata-text-secondary">
             <Table className="h-4 w-4 text-relata-blue" aria-hidden="true" />
             <span className="font-mono font-semibold text-relata-text-primary">
               {rows.length} kayıt gösteriliyor
             </span>
+            {activeSearch ? (
+              <span className="rounded bg-callout-info-bg px-2 py-0.5 text-[11px] font-medium text-relata-blue">
+                Filtre: &quot;{activeSearch}&quot;
+              </span>
+            ) : null}
             {columns.length > 0 && !hasPrimaryKey ? (
               <span className="rounded bg-callout-warning-bg px-2 py-0.5 text-[11px] font-medium text-callout-warning-text">
                 PK yok · Satır düzenleme/silme kapalı
@@ -269,7 +359,38 @@ export function MssqlDataModal({ isOpen, onClose, target, connection, onRowInser
             ) : null}
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <form onSubmit={handleSearchSubmit} className="flex items-center gap-1">
+              <div className="relative">
+                <Search
+                  className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-relata-text-secondary"
+                  aria-hidden="true"
+                />
+                <input
+                  type="text"
+                  value={searchInput}
+                  onChange={(e) => setSearchInput(e.target.value)}
+                  placeholder="Tabloda ara..."
+                  aria-label="Tabloda ara"
+                  className="w-44 rounded-md border border-relata-border-default bg-relata-white py-1.5 pl-8 pr-7 text-xs text-relata-text-primary focus:border-relata-blue focus:outline-none focus:ring-2 focus:ring-relata-blue/25"
+                />
+                {searchInput || activeSearch ? (
+                  <button
+                    type="button"
+                    onClick={handleClearSearch}
+                    title="Aramayı temizle"
+                    aria-label="Aramayı temizle"
+                    className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded p-0.5 text-relata-text-secondary hover:text-relata-text-primary"
+                  >
+                    <X className="h-3 w-3" aria-hidden="true" />
+                  </button>
+                ) : null}
+              </div>
+              <Button type="submit" variant="secondary" size="sm" disabled={isLoading}>
+                Ara
+              </Button>
+            </form>
+
             <Button variant="secondary" size="sm" onClick={loadRows} disabled={isLoading}>
               <RefreshCw className={`h-3.5 w-3.5 ${isLoading ? 'animate-spin' : ''}`} aria-hidden="true" />
               <span>Yenile</span>
@@ -362,7 +483,7 @@ export function MssqlDataModal({ isOpen, onClose, target, connection, onRowInser
         ) : null}
 
         {/* Satır Veri Tablosu */}
-        <div className="max-h-[44vh] overflow-auto rounded-xl border border-relata-border-subtle bg-relata-white">
+        <div className="max-h-[40vh] overflow-auto rounded-xl border border-relata-border-subtle bg-relata-white">
           {isLoading ? (
             <div className="p-8 text-center text-xs text-relata-text-secondary">
               Veriler SQL Server&apos;dan yükleniyor...
@@ -373,27 +494,46 @@ export function MssqlDataModal({ isOpen, onClose, target, connection, onRowInser
             </div>
           ) : rows.length === 0 ? (
             <div className="p-8 text-center text-xs text-relata-text-secondary">
-              Bu tabloda henüz veri yok. Yukarıdaki formdan ilk satırı ekleyebilirsiniz.
+              {activeSearch
+                ? 'Arama kriterine uyan kayıt bulunamadı.'
+                : 'Bu tabloda henüz veri yok. Yukarıdaki formdan ilk satırı ekleyebilirsiniz.'}
             </div>
           ) : (
             <table className="w-full border-collapse text-left text-xs">
               <thead className="sticky top-0 z-10 bg-relata-navy text-relata-white">
                 <tr>
-                  {columns.map((col) => (
-                    <th
-                      key={col.name}
-                      className="whitespace-nowrap border-b border-relata-dark-grid px-3 py-2 font-mono text-[11px] font-semibold"
-                    >
-                      <span className="inline-flex items-center gap-1.5">
-                        <span>{col.name}</span>
-                        {col.isPrimaryKey ? (
-                          <span className="rounded bg-relata-dark-canvas px-1 py-0.5 text-[9px] text-relata-eyebrow">
-                            PK
-                          </span>
-                        ) : null}
-                      </span>
-                    </th>
-                  ))}
+                  {columns.map((col) => {
+                    const isSorted = orderBy === col.name;
+                    return (
+                      <th
+                        key={col.name}
+                        className="whitespace-nowrap border-b border-relata-dark-grid px-3 py-2 font-mono text-[11px] font-semibold"
+                      >
+                        <button
+                          type="button"
+                          onClick={() => handleToggleSort(col.name)}
+                          title={`${col.name} kolonuna göre sırala`}
+                          className="inline-flex items-center gap-1.5 text-left transition-colors hover:text-relata-eyebrow"
+                        >
+                          <span>{col.name}</span>
+                          {col.isPrimaryKey ? (
+                            <span className="rounded bg-relata-dark-canvas px-1 py-0.5 text-[9px] text-relata-eyebrow">
+                              PK
+                            </span>
+                          ) : null}
+                          {isSorted ? (
+                            orderDir === 'DESC' ? (
+                              <ArrowDown className="h-3 w-3 text-relata-blue" aria-hidden="true" />
+                            ) : (
+                              <ArrowUp className="h-3 w-3 text-relata-blue" aria-hidden="true" />
+                            )
+                          ) : (
+                            <ArrowUpDown className="h-3 w-3 opacity-45" aria-hidden="true" />
+                          )}
+                        </button>
+                      </th>
+                    );
+                  })}
                   {hasPrimaryKey ? (
                     <th className="whitespace-nowrap border-b border-relata-dark-grid px-3 py-2 text-right font-mono text-[11px] font-semibold">
                       İşlem
@@ -428,7 +568,7 @@ export function MssqlDataModal({ isOpen, onClose, target, connection, onRowInser
                                 }
                               />
                             ) : (
-                              formatCellValue(row[col.name])
+                              formatSqlCellValue(row[col.name])
                             )}
                           </td>
                         );

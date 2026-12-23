@@ -2,32 +2,29 @@ import crypto from 'node:crypto';
 import { Router } from 'express';
 import { openCustomConnection, sql } from '../db/pool.js';
 import { requireAuth } from '../middleware/authMiddleware.js';
+import {
+  assertSafeUserQuery,
+  buildTsqlColumnClause,
+  cleanDefaultDefinition,
+  createHttpError,
+  escapeBracket,
+  escapeSqlLikePattern,
+  isSearchableColumnType,
+  mapFkAction,
+  mapSqlServerTypeToRelata,
+  mapTsqlAction,
+  normalizeConnection,
+  parseValueForSqlType,
+  SAFE_IDENTIFIER_RE,
+  serializeQueryRecordset,
+  sortTablesByFkDependencies,
+  splitSchemaAndTable,
+  splitSqlBatches,
+  SYSTEM_DATABASES,
+} from '../utils/mssqlHelpers.js';
 
 const router = Router();
 router.use(requireAuth);
-
-const SYSTEM_DATABASES = new Set(['master', 'tempdb', 'model', 'msdb']);
-const SAFE_IDENTIFIER_RE = /^[A-Za-z_][A-Za-z0-9_$-]{0,127}$/;
-
-function escapeBracket(identifier) {
-  return `[${String(identifier).replace(/\]/g, ']]')}]`;
-}
-
-function createHttpError(statusCode, message) {
-  const err = new Error(message);
-  err.statusCode = statusCode;
-  return err;
-}
-
-function normalizeConnection(raw = {}) {
-  return {
-    server: String(raw?.server || process.env.DB_SERVER || 'localhost').trim() || 'localhost',
-    authType: raw?.authType === 'sql' ? 'sql' : 'windows',
-    user: String(raw?.user || ''),
-    password: String(raw?.password || ''),
-    port: Number(raw?.port) || 1433,
-  };
-}
 
 async function resolveVerifiedDatabase(connPool, requestedDb) {
   const dbName = String(requestedDb || '').trim();
@@ -121,112 +118,6 @@ async function fetchTableColumnsWithPk(dbPool, objectId) {
   return colsRes.recordset;
 }
 
-function mapSqlServerTypeToRelata(row) {
-  const raw = String(row.data_type || '').toLowerCase();
-  const maxLen = Number(row.max_length);
-  const precision = Number(row.precision);
-  const scale = Number(row.scale);
-
-  if (raw === 'uniqueidentifier') return { type: 'UUID', typeParam: '' };
-  if (raw === 'bigint') return { type: 'BIGINT', typeParam: '' };
-  if (raw === 'int' || raw === 'smallint' || raw === 'tinyint') {
-    return { type: 'INT', typeParam: '' };
-  }
-  if (raw === 'bit') return { type: 'BOOLEAN', typeParam: '' };
-  if (
-    raw === 'datetime' ||
-    raw === 'datetime2' ||
-    raw === 'smalldatetime' ||
-    raw === 'date' ||
-    raw === 'datetimeoffset'
-  ) {
-    return { type: 'TIMESTAMP', typeParam: '' };
-  }
-  if (raw === 'decimal' || raw === 'numeric') {
-    return { type: 'DECIMAL', typeParam: `${precision || 10},${scale ?? 2}` };
-  }
-  if (raw === 'money' || raw === 'smallmoney' || raw === 'float' || raw === 'real') {
-    return { type: 'DECIMAL', typeParam: '10,2' };
-  }
-  if (raw === 'text' || raw === 'ntext') return { type: 'TEXT', typeParam: '' };
-  if (raw === 'nvarchar' || raw === 'nchar') {
-    if (maxLen === -1) return { type: 'TEXT', typeParam: '' };
-    return { type: 'VARCHAR', typeParam: String(Math.max(1, Math.floor(maxLen / 2))) };
-  }
-  if (raw === 'varchar' || raw === 'char') {
-    if (maxLen === -1) return { type: 'TEXT', typeParam: '' };
-    return { type: 'VARCHAR', typeParam: String(Math.max(1, maxLen)) };
-  }
-  return { type: 'VARCHAR', typeParam: '255' };
-}
-
-function cleanDefaultDefinition(def) {
-  if (!def) return '';
-  let text = String(def).trim();
-  while (text.startsWith('(') && text.endsWith(')')) {
-    const inner = text.slice(1, -1).trim();
-    if (!inner) break;
-    text = inner;
-  }
-  return text;
-}
-
-function mapFkAction(desc) {
-  const upper = String(desc || 'NO_ACTION').toUpperCase();
-  if (upper === 'CASCADE') return 'CASCADE';
-  if (upper === 'SET_NULL') return 'SET NULL';
-  return 'NO ACTION';
-}
-
-function mapTsqlAction(action) {
-  const upper = String(action || 'NO ACTION').toUpperCase().trim();
-  if (upper === 'CASCADE' || upper === 'SET NULL' || upper === 'SET DEFAULT') {
-    return upper;
-  }
-  return 'NO ACTION';
-}
-
-function parseValueForSqlType(rawVal, rawType) {
-  const t = String(rawType || '').toLowerCase();
-  if (rawVal === '' || rawVal === null || rawVal === undefined) return null;
-
-  if (t === 'bit') {
-    const str = String(rawVal).trim().toLowerCase();
-    return str === '1' || str === 'true' || str === 'evet';
-  }
-  if (t === 'int' || t === 'smallint' || t === 'tinyint' || t === 'bigint') {
-    const num = Number(rawVal);
-    if (!Number.isInteger(num)) {
-      throw new Error(`"${rawVal}" değeri tam sayı olmalıdır.`);
-    }
-    return num;
-  }
-  if (t === 'decimal' || t === 'numeric' || t === 'float' || t === 'real' || t === 'money') {
-    const num = Number(String(rawVal).replace(',', '.'));
-    if (Number.isNaN(num)) {
-      throw new Error(`"${rawVal}" değeri geçerli bir sayı olmalıdır.`);
-    }
-    return num;
-  }
-  if (
-    t === 'datetime' ||
-    t === 'datetime2' ||
-    t === 'smalldatetime' ||
-    t === 'date' ||
-    t === 'datetimeoffset'
-  ) {
-    const text = String(rawVal).trim();
-    if (/^\d{4}-\d{2}-\d{2}(?:[T\s].*)?$/.test(text)) {
-      const parsedDate = new Date(text);
-      if (!Number.isNaN(parsedDate.getTime())) {
-        return parsedDate;
-      }
-    }
-    throw new Error(`"${rawVal}" geçerli bir tarih/saat değeri olmalıdır (YYYY-AA-GG).`);
-  }
-  return String(rawVal);
-}
-
 function bindPrimaryKeyWhereClause(request, pkCols, pkValues) {
   if (pkCols.length === 0) {
     throw createHttpError(
@@ -255,159 +146,12 @@ function bindPrimaryKeyWhereClause(request, pkCols, pkValues) {
   return conditions.join(' AND ');
 }
 
-function mapRelataColumnTypeToTsql(col) {
-  const rawType = String(col?.type || 'VARCHAR').toUpperCase().trim();
-  const param = String(col?.typeParam || '').trim();
-
-  if (rawType === 'UUID') return 'UNIQUEIDENTIFIER';
-  if (rawType === 'BIGINT') return 'BIGINT';
-  if (rawType === 'INT') return 'INT';
-  if (rawType === 'BOOLEAN') return 'BIT';
-  if (rawType === 'TIMESTAMP') return 'DATETIME2';
-  if (rawType === 'TEXT' || rawType === 'JSONB') return 'NVARCHAR(MAX)';
-  if (rawType === 'DECIMAL') {
-    const match = param.match(/^(\d+)(?:\s*,\s*(\d+))?$/);
-    if (!match) return 'DECIMAL(10,2)';
-    const precision = Math.min(38, Math.max(1, Number(match[1])));
-    const scale = Math.min(precision, Math.max(0, Number(match[2] ?? 0)));
-    return `DECIMAL(${precision},${scale})`;
-  }
-  if (rawType === 'VARCHAR') {
-    if (param.toUpperCase() === 'MAX') return 'NVARCHAR(MAX)';
-    const len = Number(param || 255);
-    if (!Number.isFinite(len) || len > 4000) return 'NVARCHAR(MAX)';
-    return `NVARCHAR(${Math.max(1, Math.floor(len))})`;
-  }
-  return 'NVARCHAR(255)';
-}
-
-function sanitizeTsqlDefault(col) {
-  const raw = String(col?.defaultValue || '').trim();
-  if (!raw) return '';
-
-  if (/^(?:now\(\)|current_timestamp|sysutcdatetime\(\))$/i.test(raw)) return 'SYSUTCDATETIME()';
-  if (/^getutcdate\(\)$/i.test(raw)) return 'GETUTCDATETIME()';
-  if (/^getdate\(\)$/i.test(raw)) return 'GETDATE()';
-  if (/^newid\(\)$/i.test(raw)) return 'NEWID()';
-  if (/^newsequentialid\(\)$/i.test(raw)) return 'NEWSEQUENTIALID()';
-  if (/^true$/i.test(raw)) return '1';
-  if (/^false$/i.test(raw)) return '0';
-  if (/^-?\d+(?:\.\d+)?$/.test(raw)) return raw;
-  if (/^(?:N)?'[^';]*'$/.test(raw)) return raw;
-
-  throw createHttpError(
-    400,
-    `"${col.name}" kolonunun varsayılan değeri ("${raw}") T-SQL için güvenli değil.`
-  );
-}
-
-function splitSchemaAndTable(table) {
-  const explicitSchema = String(table?.schemaName || '').trim();
-  const explicitRaw = String(table?.rawTableName || '').trim();
-  if (explicitSchema && explicitRaw) {
-    return { schemaName: explicitSchema, tableName: explicitRaw };
-  }
-
-  const rawName = String(table?.name || '').trim();
-  const dotIdx = rawName.indexOf('.');
-  if (dotIdx > 0 && dotIdx < rawName.length - 1) {
-    return {
-      schemaName: rawName.slice(0, dotIdx).trim(),
-      tableName: rawName.slice(dotIdx + 1).trim(),
-    };
-  }
-  return { schemaName: 'dbo', tableName: rawName };
-}
-
-function buildTsqlColumnClause(col, isSinglePk, forceNullableForAlter = false) {
-  const colName = String(col?.name || '').trim();
-  if (!colName || colName.length > 128) {
-    throw createHttpError(400, 'Geçersiz veya boş kolon adı.');
-  }
-
-  const sqlType = mapRelataColumnTypeToTsql(col);
-  const parts = [escapeBracket(colName), sqlType];
-  const rawType = String(col?.type || '').toUpperCase();
-  const isIdentity = Boolean(col?.isAutoIncrement && (rawType === 'INT' || rawType === 'BIGINT'));
-
-  if (isIdentity) {
-    parts.push('IDENTITY(1,1)');
-  }
-
-  const defaultExpr = isIdentity ? '' : sanitizeTsqlDefault(col);
-  if (forceNullableForAlter && !defaultExpr && !isIdentity) {
-    parts.push('NULL');
-  } else if (col.isNotNull || col.isPk) {
-    parts.push('NOT NULL');
-  } else {
-    parts.push('NULL');
-  }
-
-  if (isSinglePk && col.isPk && !forceNullableForAlter) {
-    parts.push('PRIMARY KEY');
-  }
-  if (col.isUnique && !col.isPk) {
-    parts.push('UNIQUE');
-  }
-  if (defaultExpr) {
-    parts.push(`DEFAULT ${defaultExpr}`);
-  }
-
-  return parts.join(' ');
-}
-
-function sortTablesByFkDependencies(tables, relations) {
-  const tableMap = new Map(tables.map((t) => [t.id, t]));
-  const dependencies = new Map(tables.map((t) => [t.id, new Set()]));
-  const dependents = new Map(tables.map((t) => [t.id, new Set()]));
-
-  for (const rel of relations) {
-    if (rel.cardinality === 'N:M') continue;
-    if (rel.sourceTableId === rel.targetTableId) continue;
-    if (!tableMap.has(rel.sourceTableId) || !tableMap.has(rel.targetTableId)) continue;
-    dependencies.get(rel.sourceTableId).add(rel.targetTableId);
-    dependents.get(rel.targetTableId).add(rel.sourceTableId);
-  }
-
-  const inDegree = new Map();
-  const queue = [];
-  for (const t of tables) {
-    const deg = dependencies.get(t.id).size;
-    inDegree.set(t.id, deg);
-    if (deg === 0) queue.push(t);
-  }
-
-  const ordered = [];
-  const placed = new Set();
-  while (queue.length > 0) {
-    const current = queue.shift();
-    ordered.push(current);
-    placed.add(current.id);
-    for (const childId of dependents.get(current.id)) {
-      const next = (inDegree.get(childId) || 0) - 1;
-      inDegree.set(childId, next);
-      if (next === 0) {
-        const child = tableMap.get(childId);
-        if (child) queue.push(child);
-      }
-    }
-  }
-
-  for (const t of tables) {
-    if (!placed.has(t.id)) {
-      ordered.push(t);
-    }
-  }
-
-  return ordered;
-}
-
 function handleRouteError(res, next, error, fallbackPrefix) {
   if (error.statusCode) {
     return res.status(error.statusCode).json({ ok: false, message: error.message });
   }
   if (error.number) {
-    if (error.number === 547 && fallbackPrefix === 'Veri silme') {
+    if (error.number === 547 && fallbackPrefix === 'veri silme') {
       return res.status(400).json({
         ok: false,
         message: 'Bu kayıt başka bir tabloyla (Foreign Key) ilişkili olduğu için silinemiyor.',
@@ -588,7 +332,10 @@ router.post('/introspect', async (req, res, next) => {
 
       const selectedRows = tablesRes.recordset.filter((row) => {
         if (!selectedFilter || selectedFilter.size === 0) return true;
-        return selectedFilter.has(`${row.schema_name}.${row.table_name}`) || selectedFilter.has(row.table_name);
+        return (
+          selectedFilter.has(`${row.schema_name}.${row.table_name}`) ||
+          selectedFilter.has(row.table_name)
+        );
       });
 
       const selectedObjectIds = new Set(selectedRows.map((r) => r.object_id));
@@ -713,7 +460,6 @@ router.post('/apply-schema', async (req, res, next) => {
         throw createHttpError(400, 'Sistem veritabanlarına diyagram şeması uygulanamaz.');
       }
 
-      // Tuval tablolarını doğrula
       const seenTables = new Set();
       const normalizedTables = rawTables.map((t) => {
         const { schemaName, tableName } = splitSchemaAndTable(t);
@@ -757,7 +503,6 @@ router.post('/apply-schema', async (req, res, next) => {
       const orderedTables = sortTablesByFkDependencies(normalizedTables, rawRelations);
       const tableMap = new Map(orderedTables.map((t) => [t.id, t]));
 
-      // Mevcut veritabanı nesnelerini oku
       const [existingTablesRes, existingColsRes, existingFkRes, existingSchemasRes] =
         await Promise.all([
           dbPool.request().query(
@@ -810,7 +555,6 @@ router.post('/apply-schema', async (req, res, next) => {
       await tx.begin();
 
       try {
-        // 1. Tabloları ve eksik kolonları oluştur
         for (const table of orderedTables) {
           if (!schemaSet.has(table.schemaName.toLowerCase())) {
             throw createHttpError(400, `"${table.schemaName}" şeması hedef veritabanında bulunmuyor.`);
@@ -866,7 +610,6 @@ router.post('/apply-schema', async (req, res, next) => {
           }
         }
 
-        // 2. Foreign Key ilişkilerini ekle (varsa atla)
         for (const rel of rawRelations) {
           if (rel.cardinality === 'N:M') continue;
           const srcTable = tableMap.get(rel.sourceTableId);
@@ -940,21 +683,62 @@ router.post('/rows', async (req, res, next) => {
   const conn = normalizeConnection(req.body?.connection);
   const schemaName = String(req.body?.schema || 'dbo').trim() || 'dbo';
   const tableName = String(req.body?.table || '').trim();
-  const limit = Math.min(200, Math.max(1, Number(req.body?.limit) || 100));
+  const search = String(req.body?.search || '').trim();
+  const requestedOrderBy = String(req.body?.orderBy || '').trim();
+  const orderDir = String(req.body?.orderDir || '').toUpperCase() === 'DESC' ? 'DESC' : 'ASC';
+  const pageSize = Math.min(200, Math.max(1, Number(req.body?.pageSize ?? req.body?.limit) || 50));
+  const page = Math.max(1, Number(req.body?.page) || 1);
 
   try {
     const payload = await withVerifiedDatabase(conn, req.body?.database, async (dbPool, dbName) => {
       const tableInfo = await verifyTableExists(dbPool, schemaName, tableName);
       const colRecords = await fetchTableColumnsWithPk(dbPool, tableInfo.object_id);
+      const qualifiedTable = `${escapeBracket(tableInfo.schema_name)}.${escapeBracket(
+        tableInfo.table_name
+      )}`;
 
-      const rowsRes = await dbPool
-        .request()
-        .input('limit', sql.Int, limit)
-        .query(
-          `SELECT TOP (@limit) * FROM ${escapeBracket(tableInfo.schema_name)}.${escapeBracket(
-            tableInfo.table_name
-          )}`
+      const countRequest = dbPool.request();
+      const rowsRequest = dbPool.request();
+
+      let whereClause = '';
+      if (search) {
+        const searchableCols = colRecords.filter((c) => isSearchableColumnType(c.data_type));
+        if (searchableCols.length > 0) {
+          const pattern = `%${escapeSqlLikePattern(search)}%`;
+          countRequest.input('searchPattern', sql.NVarChar(sql.MAX), pattern);
+          rowsRequest.input('searchPattern', sql.NVarChar(sql.MAX), pattern);
+          const predicates = searchableCols.map(
+            (c) => `CAST(${escapeBracket(c.column_name)} AS NVARCHAR(MAX)) LIKE @searchPattern ESCAPE N'\\'`
+          );
+          whereClause = `WHERE (${predicates.join(' OR ')})`;
+        }
+      }
+
+      const sortCol =
+        colRecords.find((c) => c.column_name === requestedOrderBy) ||
+        colRecords.find((c) => Boolean(c.is_pk)) ||
+        colRecords[0];
+      const orderByClause = sortCol
+        ? `ORDER BY ${escapeBracket(sortCol.column_name)} ${orderDir}`
+        : '';
+
+      const countRes = await countRequest.query(
+        `SELECT COUNT_BIG(*) AS total_count FROM ${qualifiedTable} ${whereClause}`
+      );
+      const totalCount = Number(countRes.recordset[0]?.total_count) || 0;
+      const totalPages = Math.max(1, Math.ceil(totalCount / pageSize));
+      const safePage = Math.min(page, totalPages);
+      const offset = (safePage - 1) * pageSize;
+
+      let rows = [];
+      if (orderByClause) {
+        rowsRequest.input('offset', sql.Int, offset);
+        rowsRequest.input('pageSize', sql.Int, pageSize);
+        const rowsRes = await rowsRequest.query(
+          `SELECT * FROM ${qualifiedTable} ${whereClause} ${orderByClause} OFFSET @offset ROWS FETCH NEXT @pageSize ROWS ONLY`
         );
+        rows = rowsRes.recordset;
+      }
 
       return {
         ok: true,
@@ -970,7 +754,13 @@ router.post('/rows', async (req, res, next) => {
           hasDefault: Boolean(c.has_default),
           isPrimaryKey: Boolean(c.is_pk),
         })),
-        rows: rowsRes.recordset,
+        rows,
+        totalCount,
+        page: safePage,
+        pageSize,
+        totalPages,
+        orderBy: sortCol?.column_name || '',
+        orderDir,
       };
     });
 
@@ -1132,6 +922,65 @@ router.post('/rows/delete', async (req, res, next) => {
     return res.json({ ok: true, deletedRow });
   } catch (error) {
     return handleRouteError(res, next, error, 'veri silme');
+  }
+});
+
+router.post('/query', async (req, res, next) => {
+  const conn = normalizeConnection(req.body?.connection);
+  const rawSql = String(req.body?.sqlText || '');
+  const maxRows = Math.min(500, Math.max(10, Number(req.body?.maxRows) || 200));
+
+  if (!rawSql.trim()) {
+    return res.status(400).json({ ok: false, message: 'Çalıştırılacak SQL sorgusu boş olamaz.' });
+  }
+  if (rawSql.length > 50000) {
+    return res.status(400).json({ ok: false, message: 'Sorgu metni 50.000 karakteri aşamaz.' });
+  }
+
+  const batches = splitSqlBatches(rawSql);
+  if (batches.length === 0) {
+    return res.status(400).json({ ok: false, message: 'Geçerli bir SQL ifadesi bulunamadı.' });
+  }
+  if (batches.length > 20) {
+    return res.status(400).json({ ok: false, message: 'Tek seferde en fazla 20 GO bloğu çalıştırılabilir.' });
+  }
+
+  try {
+    const startedAt = Date.now();
+    const result = await withVerifiedDatabase(conn, req.body?.database, async (dbPool, dbName) => {
+      assertSafeUserQuery(dbName, batches);
+
+      const executedBatches = [];
+      for (let i = 0; i < batches.length; i += 1) {
+        const batchSql = batches[i];
+        const queryRes = await dbPool.request().query(batchSql);
+        const rowsAffected = Array.isArray(queryRes.rowsAffected)
+          ? queryRes.rowsAffected.reduce((sum, count) => sum + (Number(count) || 0), 0)
+          : 0;
+
+        const sets =
+          Array.isArray(queryRes.recordsets) && queryRes.recordsets.length > 0
+            ? queryRes.recordsets.map((rs) => serializeQueryRecordset(rs, maxRows))
+            : [];
+
+        executedBatches.push({
+          batchIndex: i + 1,
+          rowsAffected,
+          resultSets: sets,
+        });
+      }
+
+      return {
+        ok: true,
+        database: dbName,
+        durationMs: Date.now() - startedAt,
+        batches: executedBatches,
+      };
+    });
+
+    return res.json(result);
+  } catch (error) {
+    return handleRouteError(res, next, error, 'sorgu çalıştırma');
   }
 });
 

@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "node --watch index.js",
     "start": "node index.js",
-    "db:migrate": "node db/migrate.js"
+    "db:migrate": "node db/migrate.js",
+    "test": "node --test __tests__/*.test.js"
   },
   "dependencies": {
     "bcryptjs": "^3.0.3",

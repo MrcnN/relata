@@ -6,6 +6,7 @@ import { LeftToolbar } from '../components/layout/LeftToolbar.jsx';
 import { Navbar } from '../components/layout/Navbar.jsx';
 import { MssqlDataModal } from '../components/mssql/MssqlDataModal.jsx';
 import { MssqlExplorerPanel } from '../components/mssql/MssqlExplorerPanel.jsx';
+import { MssqlQueryModal } from '../components/mssql/MssqlQueryModal.jsx';
 import { ImportExportModal } from '../components/sql/ImportExportModal.jsx';
 import { ShareProjectModal } from '../components/sql/ShareProjectModal.jsx';
 import { SnapshotsDrawer } from '../components/sql/SnapshotsDrawer.jsx';
@@ -45,6 +46,7 @@ export function EditorPage({ onBackToDashboard, onPreviewShare }) {
   });
   const [selectedMssqlDb, setSelectedMssqlDb] = useState('');
   const [dataModalTarget, setDataModalTarget] = useState(null);
+  const [isQueryModalOpen, setIsQueryModalOpen] = useState(false);
   const [mssqlRefreshSignal, setMssqlRefreshSignal] = useState(0);
 
   const activeProjectId = useSchemaStore((state) => state.activeProjectId);
@@ -162,6 +164,7 @@ export function EditorPage({ onBackToDashboard, onPreviewShare }) {
           <LeftToolbar
             isMssqlOpen={isMssqlOpen}
             onToggleMssql={() => setIsMssqlOpen((prev) => !prev)}
+            onOpenQueryConsole={() => setIsQueryModalOpen(true)}
             onSelectMode={() => setIsInspectorOpen(true)}
             onAddTable={() => {
               addTable();
@@ -185,6 +188,7 @@ export function EditorPage({ onBackToDashboard, onPreviewShare }) {
               onChangeDatabase={setSelectedMssqlDb}
               refreshSignal={mssqlRefreshSignal}
               onOpenTableData={(target) => setDataModalTarget(target)}
+              onOpenQueryConsole={() => setIsQueryModalOpen(true)}
               onClose={() => setIsMssqlOpen(false)}
             />
           ) : null}
@@ -264,6 +268,15 @@ export function EditorPage({ onBackToDashboard, onPreviewShare }) {
           target={dataModalTarget}
           connection={mssqlConnection}
           onRowInserted={() => setMssqlRefreshSignal((n) => n + 1)}
+        />
+
+        <MssqlQueryModal
+          isOpen={isQueryModalOpen}
+          onClose={() => setIsQueryModalOpen(false)}
+          connection={mssqlConnection}
+          selectedDatabase={selectedMssqlDb}
+          onChangeDatabase={setSelectedMssqlDb}
+          onQueryExecuted={() => setMssqlRefreshSignal((n) => n + 1)}
         />
       </div>
     </ReactFlowProvider>
