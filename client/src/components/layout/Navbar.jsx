@@ -48,8 +48,8 @@ export function Navbar({
   };
 
   return (
-    <header className="flex h-14 shrink-0 items-center justify-between border-b border-relata-dark-grid/60 bg-relata-navy px-4 text-relata-white">
-      <div className="flex min-w-0 items-center gap-3">
+    <header className="flex h-14 shrink-0 items-center justify-between gap-3 border-b border-relata-dark-grid/60 bg-relata-navy px-4 text-relata-white">
+      <div className="flex min-w-0 flex-1 items-center gap-2.5 overflow-hidden">
         <button
           type="button"
           onClick={onBackToDashboard}
@@ -60,7 +60,7 @@ export function Navbar({
           <span className="hidden sm:inline">Projelerim</span>
         </button>
 
-        <div className="flex items-center gap-2.5">
+        <div className="flex min-w-0 items-center gap-2.5">
           <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-relata-red text-relata-white shadow-sm">
             <Database className="h-4 w-4" aria-hidden="true" />
           </div>
@@ -71,35 +71,35 @@ export function Navbar({
                 ER Stüdyo
               </span>
             </div>
-            <p className="max-w-[200px] truncate text-[11px] text-relata-white/75">
+            <p className="max-w-[140px] truncate text-[11px] text-relata-white/75 2xl:max-w-[200px]">
               {projectName || 'Adsız Proje'}
             </p>
           </div>
         </div>
 
-        <div className="hidden h-5 w-px bg-relata-dark-grid/60 lg:block" aria-hidden="true" />
+        <div className="hidden h-5 w-px shrink-0 bg-relata-dark-grid/60 lg:block" aria-hidden="true" />
 
-        <div className="hidden items-center gap-2 whitespace-nowrap lg:flex">
+        <div className="hidden min-w-0 items-center gap-2 whitespace-nowrap lg:flex">
           <Badge variant="eyebrow">
             {dialect === 'mysql' ? 'MySQL' : dialect === 'tsql' ? 'T-SQL' : 'PostgreSQL'}
           </Badge>
           {isSavingToDb ? (
-            <span className="inline-flex items-center gap-1 text-xs text-relata-white/80">
-              <Loader2 className="h-3.5 w-3.5 animate-spin text-relata-blue" aria-hidden="true" />
-              <span>SQL Server&apos;a kaydediliyor...</span>
+            <span className="inline-flex items-center gap-1 truncate text-xs text-relata-white/80">
+              <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-relata-blue" aria-hidden="true" />
+              <span>Kaydediliyor...</span>
             </span>
           ) : isDirty ? (
-            <span className="text-xs text-callout-warning-bg">Değişiklikler bekliyor</span>
+            <span className="truncate text-xs text-callout-warning-bg">Değişiklikler bekliyor</span>
           ) : (
-            <span className="inline-flex items-center gap-1 text-xs text-callout-tip-bg">
-              <Check className="h-3.5 w-3.5 text-callout-tip-border" aria-hidden="true" />
+            <span className="inline-flex items-center gap-1 truncate text-xs text-callout-tip-bg">
+              <Check className="h-3.5 w-3.5 shrink-0 text-callout-tip-border" aria-hidden="true" />
               <span>SQL Server güncel</span>
             </span>
           )}
         </div>
       </div>
 
-      <div className="flex shrink-0 items-center gap-2">
+      <div className="flex shrink-0 items-center gap-1.5 xl:gap-2">
         <button
           type="button"
           onClick={onOpenSnapshots}
@@ -108,7 +108,7 @@ export function Navbar({
           className="inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md border border-relata-dark-grid bg-relata-dark-canvas px-2.5 text-xs font-medium text-relata-white/90 transition-colors hover:border-relata-blue hover:text-relata-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-relata-blue"
         >
           <History className="h-3.5 w-3.5 text-relata-eyebrow" aria-hidden="true" />
-          <span className="hidden xl:inline">Sürümler</span>
+          <span className="hidden 2xl:inline">Sürümler</span>
         </button>
 
         <button
@@ -119,17 +119,19 @@ export function Navbar({
           className="inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md border border-relata-dark-grid bg-relata-dark-canvas px-2.5 text-xs font-medium text-relata-white/90 transition-colors hover:border-relata-blue hover:text-relata-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-relata-blue"
         >
           <Share2 className="h-3.5 w-3.5 text-relata-eyebrow" aria-hidden="true" />
-          <span className="hidden xl:inline">Paylaş</span>
+          <span className="hidden 2xl:inline">Paylaş</span>
         </button>
 
         <button
           type="button"
           onClick={onOpenImportExport}
           title="JSON / SQL İçe veya Dışa Aktar"
+          aria-label="JSON / SQL İçe veya Dışa Aktar"
           className="hidden h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md border border-relata-dark-grid bg-relata-dark-canvas px-2.5 text-xs font-medium text-relata-white/90 transition-colors hover:border-relata-blue hover:text-relata-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-relata-blue md:inline-flex"
         >
           <FolderInput className="h-3.5 w-3.5 text-relata-eyebrow" aria-hidden="true" />
-          <span>İçe / Dışa Aktar</span>
+          <span className="hidden xl:inline">İçe / Dışa</span>
+          <span className="hidden 2xl:inline"> Aktar</span>
         </button>
 
         <button
@@ -147,18 +149,19 @@ export function Navbar({
           type="button"
           onClick={toggleTheme}
           aria-pressed={isDarkCanvas}
+          aria-label={isDarkCanvas ? 'Açık canvas temasına geç' : 'Koyu canvas temasına geç'}
           title={isDarkCanvas ? 'Açık canvas temasına geç' : 'Koyu canvas temasına geç'}
           className="inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md border border-relata-dark-grid bg-relata-dark-canvas px-2.5 text-xs font-medium text-relata-white transition-colors hover:border-relata-blue focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-relata-blue"
         >
           {isDarkCanvas ? (
             <>
               <Sun className="h-3.5 w-3.5 text-relata-eyebrow" aria-hidden="true" />
-              <span className="hidden xl:inline">Açık Canvas</span>
+              <span className="hidden 2xl:inline">Açık Canvas</span>
             </>
           ) : (
             <>
               <Moon className="h-3.5 w-3.5 text-relata-white/85" aria-hidden="true" />
-              <span className="hidden xl:inline">Koyu Canvas</span>
+              <span className="hidden 2xl:inline">Koyu Canvas</span>
             </>
           )}
         </button>

@@ -115,10 +115,17 @@ export const shareApi = {
 export const mssqlApi = {
   listDatabases: (connection) =>
     request('/mssql/databases', { method: 'POST', body: { connection } }),
+  createDatabase: (connection, name) =>
+    request('/mssql/databases/create', { method: 'POST', body: { connection, name } }),
   listTables: (connection, database) =>
     request('/mssql/tables', { method: 'POST', body: { connection, database } }),
   introspect: (connection, database, tables) =>
     request('/mssql/introspect', { method: 'POST', body: { connection, database, tables } }),
+  applySchema: (connection, database, tables, relations) =>
+    request('/mssql/apply-schema', {
+      method: 'POST',
+      body: { connection, database, tables, relations },
+    }),
   fetchRows: (connection, database, schema, table, limit = 100) =>
     request('/mssql/rows', {
       method: 'POST',
@@ -128,5 +135,15 @@ export const mssqlApi = {
     request('/mssql/rows/insert', {
       method: 'POST',
       body: { connection, database, schema, table, values },
+    }),
+  updateRow: (connection, database, schema, table, primaryKeys, values) =>
+    request('/mssql/rows/update', {
+      method: 'POST',
+      body: { connection, database, schema, table, primaryKeys, values },
+    }),
+  deleteRow: (connection, database, schema, table, primaryKeys) =>
+    request('/mssql/rows/delete', {
+      method: 'POST',
+      body: { connection, database, schema, table, primaryKeys },
     }),
 };
