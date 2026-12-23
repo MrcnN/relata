@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { createInitialSchema } from '../../store/schemaConstants.js';
+import { makeSampleSchema } from './fixtures.js';
 import { parseSchemaFromJson, serializeSchemaToJson } from '../schemaJson.js';
 
 describe('schemaJson', () => {
   it('şemayı JSON olarak serileştirir ve doğrulamayla geri okur', () => {
-    const starter = createInitialSchema();
+    const starter = makeSampleSchema();
     const json = serializeSchemaToJson(starter.tables, starter.relations, 'mysql');
     const parsed = parseSchemaFromJson(json);
 

@@ -70,7 +70,6 @@ async function request(path, { method = 'GET', body, auth = true } = {}) {
 export const authApi = {
   register: (payload) => request('/auth/register', { method: 'POST', body: payload, auth: false }),
   login: (payload) => request('/auth/login', { method: 'POST', body: payload, auth: false }),
-  demoLogin: () => request('/auth/demo', { method: 'POST', auth: false }),
   me: () => request('/auth/me'),
 };
 
@@ -83,10 +82,6 @@ export const projectsApi = {
   create: (payload) => request('/projects', { method: 'POST', body: payload }),
   update: (id, payload) => request(`/projects/${encodeURIComponent(id)}`, { method: 'PUT', body: payload }),
   remove: (id) => request(`/projects/${encodeURIComponent(id)}`, { method: 'DELETE' }),
-};
-
-export const templatesApi = {
-  list: () => request('/templates', { auth: false }),
 };
 
 export const snapshotsApi = {

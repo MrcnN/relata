@@ -62,19 +62,18 @@
   - [x] `001_create_users.sql`
   - [x] `002_create_projects.sql` (`schema_json NVARCHAR(MAX)` + `ISJSON`, `dialect`, `share_slug`, `is_public`)
   - [x] `003_create_snapshots.sql` (sürüm geçmişi için)
-- [x] Demo kullanıcısını ve örnek projeleri gerçek veritabanına yazan seed scriptini (`/server/db/seed.js`) oluştur
-- [x] Auth endpoint'lerini yaz: `POST /api/auth/register`, `POST /api/auth/login`, `GET /api/auth/me`, `POST /api/auth/demo`
+  - [x] `005_cleanup_demo_and_templates.sql` (demo ve hazır şablonların kaldırılması)
+- [x] Auth endpoint'lerini yaz: `POST /api/auth/register`, `POST /api/auth/login`, `GET /api/auth/me`
 - [x] Proje CRUD endpoint'lerini yaz: `GET/POST /api/projects`, `GET/PUT/DELETE /api/projects/:id`
 - [x] Express genel hata yakalayıcı (`errorHandler`), CORS ve temel rate limiting middleware'lerini ekle
-- [x] Frontend'de Giriş/Kayıt sayfası + tek tıkla **"Demo Hesabı ile Devam Et"** butonunu ekle
-- [x] Projelerim (Dashboard) ekranını yap: yeni proje aç, şablondan başlat, ara, sil
+- [x] Frontend'de gerçek kullanıcı Giriş/Kayıt sayfasını ekle
+- [x] Projelerim (Dashboard) ekranını yap: sıfırdan yeni proje aç, ara, sil
 
 ---
 
 ## Faz 5: Sürüm Geçmişi, Paylaşım ve Yayınlama
 - [x] Snapshot (sürüm kaydetme ve eski sürüme geri dönme) endpoint'lerini ve arayüzünü ekle
 - [x] Salt-okunur paylaşım linki (`GET /api/share/:slug` ve `/share/:slug` sayfası) oluştur
-- [x] Başlangıç için 3 hazır örnek şema şablonu ekle (E-Ticaret, SaaS Multi-Tenant, Blog/CMS)
 - [x] Kök dizine `docker-compose.yml` (Microsoft SQL Server + Server + Client) ekle
 - [ ] Profesyonel `README.md` yaz (kullanıcı isteğiyle şimdilik ertelendi)
 - [ ] Frontend ve Backend'i canlıya al (örn. Vercel + Render/Railway) ve uçtan uca son testi yap

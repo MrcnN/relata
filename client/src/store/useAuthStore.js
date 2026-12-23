@@ -52,22 +52,6 @@ export const useAuthStore = create((set) => ({
     }
   },
 
-  loginDemo: async () => {
-    set({ isSubmitting: true, error: '' });
-    try {
-      const data = await authApi.demoLogin();
-      setStoredToken(data.token);
-      set({ user: data.user, isSubmitting: false, error: '' });
-      return data.user;
-    } catch (error) {
-      set({
-        isSubmitting: false,
-        error: error.message || 'Demo hesabına bağlanılamadı.',
-      });
-      return null;
-    }
-  },
-
   logout: () => {
     setStoredToken(null);
     set({ user: null, error: '', isSubmitting: false });

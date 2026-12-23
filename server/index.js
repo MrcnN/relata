@@ -3,14 +3,12 @@ import express from 'express';
 import cors from 'cors';
 import { runMigrations } from './db/migrate.js';
 import { checkDbHealth } from './db/pool.js';
-import { seedDemoData } from './db/seed.js';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler.js';
 import { apiLimiter } from './middleware/rateLimiter.js';
 import authRoutes from './routes/auth.js';
 import projectRoutes from './routes/projects.js';
 import shareRoutes from './routes/share.js';
 import snapshotRoutes from './routes/snapshots.js';
-import templateRoutes from './routes/templates.js';
 
 const app = express();
 const PORT = Number(process.env.PORT) || 3001;
@@ -47,7 +45,6 @@ app.get('/api/health', async (_req, res) => {
 });
 
 app.use('/api/auth', authRoutes);
-app.use('/api/templates', templateRoutes);
 app.use('/api/projects/:projectId/snapshots', snapshotRoutes);
 app.use('/api/projects', projectRoutes);
 app.use('/api/share', shareRoutes);
@@ -58,8 +55,7 @@ app.use(errorHandler);
 async function startServer() {
   try {
     await runMigrations();
-    await seedDemoData();
-    console.log('SQL Server migration ve demo seed doğrulandı.');
+    console.log('SQL Server migration doğrulandı.');
   } catch (error) {
     console.error('Veritabanı başlangıç hazırlığı başarısız:', error.message);
   }

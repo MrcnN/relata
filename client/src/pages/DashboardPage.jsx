@@ -2,7 +2,6 @@ import {
   Database,
   FolderOpen,
   GitBranch,
-  Layers,
   LogOut,
   Plus,
   Search,
@@ -11,7 +10,7 @@ import {
 } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { Badge, Button, Callout, Modal } from '../components/ui/index.js';
-import { projectsApi, templatesApi } from '../services/apiClient.js';
+import { projectsApi } from '../services/apiClient.js';
 import { useAuthStore } from '../store/useAuthStore.js';
 
 const INPUT_CLASS =
@@ -39,7 +38,7 @@ function formatDate(iso) {
 }
 
 /**
- * Projelerim (Dashboard) ekranı: Microsoft SQL Server'dan proje ve hazır şablonları yükler.
+ * Projelerim (Dashboard) ekranı: Microsoft SQL Server'dan proje listeleme, arama, sıfırdan oluşturma ve silme.
  * @param {object} props
  * @param {(project: object) => void} props.onOpenProject
  */
@@ -48,7 +47,6 @@ export function DashboardPage({ onOpenProject }) {
   const logout = useAuthStore((state) => state.logout);
 
   const [projects, setProjects] = useState([]);
-  const [templates, setTemplates] = useState([]);
   const [searchQuery, setSearchQuery] = useState('');
   const [isLoading, setIsLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState('');
@@ -57,9 +55,7 @@ export function DashboardPage({ onOpenProject }) {
   const [newName, setNewName] = useState('');
   const [newDescription, setNewDescription] = useState('');
   const [newDialect, setNewDialect] = useState('tsql');
-  const [selectedTemplateSlug, setSelectedTemplateSlug] = useState('empty');
   const [isCreating, setIsCreating] = useState(false);
-  const [creatingTemplateSlug, setCreatingTemplateSlug] = useState(null);
 
   const [pendingDelete, setPendingDelete] = useState(null);
   const [isDeleting, setIsDeleting] = useState(false);
@@ -75,15 +71,6 @@ export function DashboardPage({ onOpenProject }) {
     } finally {
       setIsLoading(false);
     }
-  }, []);
-
-  useEffect(() => {
-    templatesApi
-      .list()
-      .then((data) => setTemplates(data.templates || []))
-      .catch((error) => {
-        console.warn('Şablonlar yüklenemedi:', error.message);
-      });
   }, []);
 
   useEffect(() => {
@@ -103,24 +90,6 @@ export function DashboardPage({ onOpenProject }) {
     }
   };
 
-  const handleQuickStartFromTemplate = async (template) => {
-    setCreatingTemplateSlug(template.slug);
-    setErrorMessage('');
-    try {
-      const data = await projectsApi.create({
-        name: template.name,
-        description: template.description,
-        dialect: template.dialect || 'tsql',
-        schemaJson: template.schemaJson || { tables: [], relations: [] },
-      });
-      onOpenProject(data.project);
-    } catch (error) {
-      setErrorMessage(error.message || 'Şablondan proje oluşturulamadı.');
-    } finally {
-      setCreatingTemplateSlug(null);
-    }
-  };
-
   const handleCreateProject = async (event) => {
     event.preventDefault();
     if (!newName.trim()) return;
@@ -128,20 +97,16 @@ export function DashboardPage({ onOpenProject }) {
     setIsCreating(true);
     setErrorMessage('');
     try {
-      const chosenTemplate = templates.find((t) => t.slug === selectedTemplateSlug);
-      const schemaJson = chosenTemplate?.schemaJson || { tables: [], relations: [] };
-
       const data = await projectsApi.create({
         name: newName.trim(),
         description: newDescription.trim(),
         dialect: newDialect,
-        schemaJson,
+        schemaJson: { tables: [], relations: [] },
       });
 
       setIsCreateOpen(false);
       setNewName('');
       setNewDescription('');
-      setSelectedTemplateSlug('empty');
       onOpenProject(data.project);
     } catch (error) {
       setErrorMessage(error.message || 'Proje oluşturulamadı.');
@@ -182,10 +147,9 @@ export function DashboardPage({ onOpenProject }) {
         </div>
 
         <div className="flex items-center gap-3">
-          <div className="hidden items-center gap-2 sm:flex">
-            {user?.isDemo ? <Badge variant="eyebrow">Demo Hesabı</Badge> : null}
-            <span className="text-xs font-medium text-relata-white/85">{user?.name}</span>
-          </div>
+          <span className="hidden text-xs font-medium text-relata-white/85 sm:inline">
+            {user?.name}
+          </span>
 
           <button
             type="button"
@@ -199,15 +163,15 @@ export function DashboardPage({ onOpenProject }) {
       </header>
 
       {/* İçerik */}
-      <main className="mx-auto max-w-6xl space-y-8 px-6 py-8">
+      <main className="mx-auto max-w-6xl space-y-6 px-6 py-8">
         <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
           <div>
             <h1 className="text-2xl font-bold tracking-tight text-relata-text-primary">
               Veritabanı Projelerim
             </h1>
             <p className="mt-1 text-sm text-relata-text-secondary">
-              Tüm projeleriniz ve şablonlar Microsoft SQL Server üzerinde saklanır; düzenlemek için bir
-              proje seçin.
+              Tüm projeleriniz Microsoft SQL Server üzerinde saklanır; yeni bir boş proje oluşturun
+              veya mevcut bir projeyi açın.
             </p>
           </div>
 
@@ -264,7 +228,7 @@ export function DashboardPage({ onOpenProject }) {
             <p className="mt-1 text-xs text-relata-text-secondary">
               {searchQuery.trim()
                 ? 'Farklı bir arama terimi deneyin veya aramayı temizleyin.'
-                : 'Yeni Proje Oluştur butonuyla ya da aşağıdaki hazır şablonlardan birini seçerek başlayın.'}
+                : 'Yeni Proje Oluştur butonuyla SQL Server üzerinde sıfırdan ilk veritabanı şemanızı oluşturun.'}
             </p>
             {!searchQuery.trim() ? (
               <div className="mt-4">
@@ -330,60 +294,6 @@ export function DashboardPage({ onOpenProject }) {
             ))}
           </div>
         )}
-
-        {/* Hazır Şablonlar (SQL Server dbo.schema_templates tablosundan gelir) */}
-        {templates.length > 0 ? (
-          <section className="border-t border-relata-border-subtle pt-6">
-            <div className="flex items-center gap-2">
-              <Layers className="h-4 w-4 text-relata-blue" aria-hidden="true" />
-              <h2 className="text-base font-bold text-relata-text-primary">
-                Hazır Şema Şablonlarından Başlat
-              </h2>
-            </div>
-            <p className="mt-1 text-xs text-relata-text-secondary">
-              SQL Server şablon kütüphanesinden tek tıkla yeni proje oluşturun.
-            </p>
-
-            <div className="mt-4 grid gap-4 sm:grid-cols-3">
-              {templates.map((tpl) => (
-                <article
-                  key={tpl.id}
-                  className="flex flex-col justify-between rounded-xl border border-relata-border-subtle bg-relata-white p-4 shadow-sm"
-                >
-                  <div>
-                    <div className="flex items-center justify-between gap-2">
-                      <Badge variant="eyebrow">{tpl.category}</Badge>
-                      <span className="font-mono text-[11px] text-relata-text-secondary">
-                        {tpl.tableCount} tablo · {tpl.relationCount} ilişki
-                      </span>
-                    </div>
-                    <h3 className="mt-2.5 text-sm font-bold text-relata-text-primary">{tpl.name}</h3>
-                    <p className="mt-1 text-xs leading-relaxed text-relata-text-secondary">
-                      {tpl.description}
-                    </p>
-                  </div>
-
-                  <div className="mt-4">
-                    <Button
-                      variant="secondary"
-                      size="sm"
-                      fullWidth
-                      disabled={creatingTemplateSlug === tpl.slug}
-                      onClick={() => handleQuickStartFromTemplate(tpl)}
-                    >
-                      <Plus className="h-3.5 w-3.5 text-relata-blue" aria-hidden="true" />
-                      <span>
-                        {creatingTemplateSlug === tpl.slug
-                          ? 'Oluşturuluyor...'
-                          : 'Bu Şablonla Başlat'}
-                      </span>
-                    </Button>
-                  </div>
-                </article>
-              ))}
-            </div>
-          </section>
-        ) : null}
       </main>
 
       {/* Yeni Proje Modalı */}
@@ -391,7 +301,7 @@ export function DashboardPage({ onOpenProject }) {
         isOpen={isCreateOpen}
         onClose={() => setIsCreateOpen(false)}
         title="Yeni Veritabanı Projesi"
-        description="Proje kaydı doğrudan Microsoft SQL Server veritabanında oluşturulur."
+        description="Sıfırdan boş bir proje doğrudan Microsoft SQL Server veritabanında oluşturulur."
         size="md"
         footer={
           <>
@@ -439,41 +349,20 @@ export function DashboardPage({ onOpenProject }) {
             />
           </div>
 
-          <div className="grid gap-3 sm:grid-cols-2">
-            <div>
-              <label htmlFor="new-proj-dialect" className="block text-xs font-semibold text-relata-text-body">
-                Hedef SQL Diyalekti
-              </label>
-              <select
-                id="new-proj-dialect"
-                value={newDialect}
-                onChange={(e) => setNewDialect(e.target.value)}
-                className={`${INPUT_CLASS} mt-1.5 font-mono`}
-              >
-                <option value="tsql">T-SQL (SQL Server)</option>
-                <option value="postgres">PostgreSQL</option>
-                <option value="mysql">MySQL</option>
-              </select>
-            </div>
-
-            <div>
-              <label htmlFor="new-proj-template" className="block text-xs font-semibold text-relata-text-body">
-                Başlangıç Şablonu
-              </label>
-              <select
-                id="new-proj-template"
-                value={selectedTemplateSlug}
-                onChange={(e) => setSelectedTemplateSlug(e.target.value)}
-                className={`${INPUT_CLASS} mt-1.5`}
-              >
-                <option value="empty">Boş Tuval</option>
-                {templates.map((tpl) => (
-                  <option key={tpl.id} value={tpl.slug}>
-                    {tpl.name} ({tpl.tableCount} tablo)
-                  </option>
-                ))}
-              </select>
-            </div>
+          <div>
+            <label htmlFor="new-proj-dialect" className="block text-xs font-semibold text-relata-text-body">
+              Hedef SQL Diyalekti
+            </label>
+            <select
+              id="new-proj-dialect"
+              value={newDialect}
+              onChange={(e) => setNewDialect(e.target.value)}
+              className={`${INPUT_CLASS} mt-1.5 font-mono`}
+            >
+              <option value="tsql">T-SQL (SQL Server)</option>
+              <option value="postgres">PostgreSQL</option>
+              <option value="mysql">MySQL</option>
+            </select>
           </div>
         </form>
       </Modal>

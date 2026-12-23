@@ -1,4 +1,4 @@
-import { Database, GitBranch, LogIn, ShieldCheck, Sparkles, UserPlus } from 'lucide-react';
+import { Database, GitBranch, LogIn, ShieldCheck, UserPlus } from 'lucide-react';
 import { useState } from 'react';
 import { Badge, Button, Callout } from '../components/ui/index.js';
 import { useAuthStore } from '../store/useAuthStore.js';
@@ -7,7 +7,7 @@ const INPUT_CLASS =
   'mt-1.5 w-full rounded-lg border border-relata-border-default bg-relata-white px-3 py-2 text-sm text-relata-text-primary transition-colors focus:border-relata-blue focus:outline-none focus:ring-2 focus:ring-relata-blue/25';
 
 /**
- * Giriş / Kayıt sayfası ve tek tıkla Microsoft SQL Server tabanlı Demo Hesabı girişi.
+ * Kullanıcı Giriş ve Kayıt ekranı (Microsoft SQL Server kimlik doğrulaması).
  */
 export function AuthPage() {
   const [mode, setMode] = useState('login');
@@ -17,7 +17,6 @@ export function AuthPage() {
 
   const login = useAuthStore((state) => state.login);
   const register = useAuthStore((state) => state.register);
-  const loginDemo = useAuthStore((state) => state.loginDemo);
   const isSubmitting = useAuthStore((state) => state.isSubmitting);
   const error = useAuthStore((state) => state.error);
   const clearError = useAuthStore((state) => state.clearError);
@@ -127,7 +126,7 @@ export function AuthPage() {
             </h2>
             <p className="mt-1 text-xs text-relata-text-secondary">
               {mode === 'login'
-                ? 'Kayıtlı projelerinize erişin veya tek tıkla demo veritabanını inceleyin.'
+                ? 'Kayıtlı SQL Server projelerinize erişmek için giriş yapın.'
                 : 'Projelerinizi SQL Server veritabanında saklamak için hesap oluşturun.'}
             </p>
           </div>
@@ -153,7 +152,7 @@ export function AuthPage() {
                   minLength={2}
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  placeholder="Erdi Mercan"
+                  placeholder="Adınız Soyadınız"
                   className={INPUT_CLASS}
                 />
               </div>
@@ -169,7 +168,7 @@ export function AuthPage() {
                 required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder="ornek@relata.dev"
+                placeholder="ornek@alanadi.com"
                 className={INPUT_CLASS}
               />
             </div>
@@ -200,30 +199,6 @@ export function AuthPage() {
               </span>
             </Button>
           </form>
-
-          <div className="my-5 flex items-center gap-3">
-            <div className="h-px flex-1 bg-relata-border-subtle" />
-            <span className="text-[11px] font-medium uppercase tracking-wider text-relata-text-secondary">
-              veya
-            </span>
-            <div className="h-px flex-1 bg-relata-border-subtle" />
-          </div>
-
-          <Button
-            type="button"
-            variant="secondary"
-            size="lg"
-            fullWidth
-            disabled={isSubmitting}
-            onClick={loginDemo}
-          >
-            <Sparkles className="h-4 w-4 text-relata-blue" aria-hidden="true" />
-            <span>Demo Hesabı ile Devam Et</span>
-          </Button>
-
-          <p className="mt-3 text-center text-[11px] text-relata-text-secondary">
-            Demo hesabı ve örnek projeler gerçek Microsoft SQL Server veritabanından yüklenir.
-          </p>
         </div>
       </main>
     </div>

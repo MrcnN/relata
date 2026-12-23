@@ -12,7 +12,7 @@
 | Faz 1 | Proje İskeleti, Tasarım Sistemi ve Tema Altyapısı | Tamamlandı |
 | Faz 2 | İnteraktif ER Diyagram Canvas ve Tablo/İlişki Yönetimi | Tamamlandı |
 | Faz 3 | SQL Üretici (PostgreSQL/MySQL/T-SQL), Doğrulama Motoru ve JSON/SQL Import | Tamamlandı |
-| Faz 4 | Backend API, SQL Server Kalıcılık, Auth ve Demo Modu | Tamamlandı |
+| Faz 4 | Backend API, SQL Server Kalıcılık ve Kimlik Doğrulama | Tamamlandı |
 | Faz 5 | Sürüm Geçmişi, Salt-Okunur Paylaşım, Testler ve Canlıya Alma | Devam Ediyor (Çekirdek Özellikler & Docker Tamamlandı; README/Deploy Beklemede) |
 
 ---
@@ -30,12 +30,12 @@
 - **Çıktı:** Çizilen diyagram anlık olarak temiz SQL koduna dönüşür, `.sql` olarak indirilir ve birim testlerle doğrulanır.
 
 ## Faz 4: Backend API, SQL Server Kalıcılık ve Kimlik Doğrulama
-**Hedef:** Express + Microsoft SQL Server (`mssql` / T-SQL) API katmanını kurmak; kullanıcı kayıt/giriş, tek tıkla "Demo Hesabı" girişi ve projelerin veritabanında CRUD yönetimini sağlamak.
+**Hedef:** Express + Microsoft SQL Server (`mssql` / T-SQL) API katmanını kurmak; kullanıcı kayıt/giriş ve projelerin veritabanında CRUD yönetimini sağlamak.
 - **Çıktı:** Projeler Microsoft SQL Server'da saklanır, dashboard ekranından yönetilir.
 
 ## Faz 5: Sürüm Geçmişi, Paylaşım, Cila ve Deployment
-**Hedef:** Şema anlık görüntüleri (snapshots), salt-okunur paylaşım linki (`/share/:slug`), hazır örnek şablonlar (E-Ticaret, SaaS, Blog), Docker Compose kurulumu ve canlı demo yayını.
-- **Çıktı:** Portföyde doğrudan linkle açılıp test edilebilen, %100 çalışır, dokümante edilmiş ürün.
+**Hedef:** Şema anlık görüntüleri (snapshots), salt-okunur paylaşım linki (`/share/:slug`), Docker Compose kurulumu ve yayınlama.
+- **Çıktı:** Microsoft SQL Server üzerinde gerçek kullanıcılarla çalışan ürün.
 
 ---
 

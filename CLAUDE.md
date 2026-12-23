@@ -41,7 +41,7 @@ Bu proje **React + JavaScript + SQL** üzerine kuruludur. Gereksiz yere TypeScri
 - **Runtime & Framework:** Node.js + Express (ESM)
 - **Veritabanı:** Microsoft SQL Server (T-SQL)
 - **SQL Erişimi:** `mssql` (`msnodesqlv8` / `tedious`) — ORM yerine parametreli saf T-SQL sorguları ve `/server/db/migrations` altında sıralı `.sql` migration dosyaları kullanılacak.
-- **Kimlik Doğrulama:** `bcryptjs` + `jsonwebtoken` (JWT) + tek tıkla "Demo Hesabı" girişi.
+- **Kimlik Doğrulama:** `bcryptjs` + `jsonwebtoken` (JWT) ile kullanıcı kayıt ve girişi.
 
 ---
 

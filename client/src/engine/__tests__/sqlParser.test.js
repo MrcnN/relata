@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createInitialSchema } from '../../store/schemaConstants.js';
+import { makeSampleSchema } from './fixtures.js';
 import { generateSql } from '../sqlGenerator.js';
 import { parseSqlToSchema } from '../sqlParser.js';
 
@@ -98,7 +98,7 @@ describe('sqlParser', () => {
   });
 
   it('generateSql çıktısını PostgreSQL, MySQL ve T-SQL için kayıpsız geri ayrıştırır (round-trip)', () => {
-    const starter = createInitialSchema();
+    const starter = makeSampleSchema();
     for (const dialect of ['postgres', 'mysql', 'tsql']) {
       const sql = generateSql(starter.tables, starter.relations, dialect);
       const parsed = parseSqlToSchema(sql);
