@@ -4,6 +4,8 @@ import { DiagramCanvas } from '../components/canvas/DiagramCanvas.jsx';
 import { InspectorPanel } from '../components/layout/InspectorPanel.jsx';
 import { LeftToolbar } from '../components/layout/LeftToolbar.jsx';
 import { Navbar } from '../components/layout/Navbar.jsx';
+import { MssqlDataModal } from '../components/mssql/MssqlDataModal.jsx';
+import { MssqlExplorerPanel } from '../components/mssql/MssqlExplorerPanel.jsx';
 import { ImportExportModal } from '../components/sql/ImportExportModal.jsx';
 import { ShareProjectModal } from '../components/sql/ShareProjectModal.jsx';
 import { SnapshotsDrawer } from '../components/sql/SnapshotsDrawer.jsx';
@@ -23,16 +25,27 @@ function isEditableElement(target) {
 }
 
 /**
- * Relata ana ER Diyagram editör sayfası (SQL Server proje senkronizasyonlu).
+ * Relata ana ER Diyagram editör sayfası (SQL Server proje ve canlı MSSQL gezgini destekli).
  */
 export function EditorPage({ onBackToDashboard, onPreviewShare }) {
   const [inspectorTab, setInspectorTab] = useState('properties');
   const [isInspectorOpen, setIsInspectorOpen] = useState(true);
+  const [isMssqlOpen, setIsMssqlOpen] = useState(true);
   const [isSqlDrawerOpen, setIsSqlDrawerOpen] = useState(false);
   const [isImportExportOpen, setIsImportExportOpen] = useState(false);
   const [isSnapshotsOpen, setIsSnapshotsOpen] = useState(false);
   const [isShareModalOpen, setIsShareModalOpen] = useState(false);
   const [pendingDeleteTable, setPendingDeleteTable] = useState(null);
+
+  const [mssqlConnection, setMssqlConnection] = useState({
+    server: 'localhost',
+    authType: 'windows',
+    user: '',
+    password: '',
+  });
+  const [selectedMssqlDb, setSelectedMssqlDb] = useState('');
+  const [dataModalTarget, setDataModalTarget] = useState(null);
+  const [mssqlRefreshSignal, setMssqlRefreshSignal] = useState(0);
 
   const activeProjectId = useSchemaStore((state) => state.activeProjectId);
   const relations = useSchemaStore((state) => state.relations);
@@ -147,6 +160,8 @@ export function EditorPage({ onBackToDashboard, onPreviewShare }) {
 
         <div className="flex min-h-0 flex-1 overflow-hidden">
           <LeftToolbar
+            isMssqlOpen={isMssqlOpen}
+            onToggleMssql={() => setIsMssqlOpen((prev) => !prev)}
             onSelectMode={() => setIsInspectorOpen(true)}
             onAddTable={() => {
               addTable();
@@ -161,6 +176,18 @@ export function EditorPage({ onBackToDashboard, onPreviewShare }) {
               setIsInspectorOpen(true);
             }}
           />
+
+          {isMssqlOpen ? (
+            <MssqlExplorerPanel
+              connection={mssqlConnection}
+              onChangeConnection={setMssqlConnection}
+              selectedDatabase={selectedMssqlDb}
+              onChangeDatabase={setSelectedMssqlDb}
+              refreshSignal={mssqlRefreshSignal}
+              onOpenTableData={(target) => setDataModalTarget(target)}
+              onClose={() => setIsMssqlOpen(false)}
+            />
+          ) : null}
 
           <DiagramCanvas
             onRequestDeleteTable={(table) => setPendingDeleteTable(table)}
@@ -229,6 +256,14 @@ export function EditorPage({ onBackToDashboard, onPreviewShare }) {
           isOpen={isShareModalOpen}
           onClose={() => setIsShareModalOpen(false)}
           onPreviewShare={onPreviewShare}
+        />
+
+        <MssqlDataModal
+          isOpen={Boolean(dataModalTarget)}
+          onClose={() => setDataModalTarget(null)}
+          target={dataModalTarget}
+          connection={mssqlConnection}
+          onRowInserted={() => setMssqlRefreshSignal((n) => n + 1)}
         />
       </div>
     </ReactFlowProvider>

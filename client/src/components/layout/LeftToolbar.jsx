@@ -1,4 +1,5 @@
 import {
+  Database,
   FileCode2,
   FolderInput,
   GitBranch,
@@ -10,9 +11,11 @@ import {
 
 /**
  * Sol dikey araç çubuğu (#0a1128).
- * Tablo ekleme, otomatik yerleşim, içe/dışa aktarma, doğrulama ve SQL çekmecesi kısayolları içerir.
+ * MSSQL Gezgini aç/kapa, tablo ekleme, otomatik yerleşim, içe/dışa aktarma, doğrulama ve SQL çekmecesi kısayolları içerir.
  */
 export function LeftToolbar({
+  isMssqlOpen,
+  onToggleMssql,
   onAddTable,
   onAutoLayout,
   onOpenImportExport,
@@ -28,10 +31,29 @@ export function LeftToolbar({
       <nav className="flex flex-col items-center gap-2">
         <button
           type="button"
+          onClick={onToggleMssql}
+          aria-pressed={isMssqlOpen}
+          title="MSSQL Veritabanı Gezgini"
+          aria-label="MSSQL Veritabanı Gezgini"
+          className={[
+            'flex h-10 w-10 flex-col items-center justify-center rounded-lg border text-[9px] font-bold tracking-tight transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-relata-blue focus-visible:ring-offset-2 focus-visible:ring-offset-relata-navy',
+            isMssqlOpen
+              ? 'border-relata-blue bg-relata-blue text-relata-white shadow-sm'
+              : 'border-transparent text-relata-white/80 hover:border-relata-dark-grid hover:bg-relata-dark-canvas hover:text-relata-white',
+          ].join(' ')}
+        >
+          <Database className="h-3.5 w-3.5" aria-hidden="true" />
+          <span className="mt-0.5 leading-none">MSSQL</span>
+        </button>
+
+        <div className="my-0.5 h-px w-7 bg-relata-dark-grid/60" aria-hidden="true" />
+
+        <button
+          type="button"
           onClick={onSelectMode}
           title="Seçim ve Gezinme"
           aria-label="Seçim ve Gezinme"
-          className="flex h-9 w-9 items-center justify-center rounded-lg border border-relata-blue bg-relata-blue text-relata-white shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-relata-blue focus-visible:ring-offset-2 focus-visible:ring-offset-relata-navy"
+          className="flex h-9 w-9 items-center justify-center rounded-lg border border-transparent text-relata-white/80 transition-colors hover:border-relata-dark-grid hover:bg-relata-dark-canvas hover:text-relata-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-relata-blue"
         >
           <MousePointer2 className="h-4 w-4" aria-hidden="true" />
         </button>

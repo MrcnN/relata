@@ -68,6 +68,7 @@
 - [x] Express genel hata yakalayıcı (`errorHandler`), CORS ve temel rate limiting middleware'lerini ekle
 - [x] Frontend'de gerçek kullanıcı Giriş/Kayıt sayfasını ekle
 - [x] Projelerim (Dashboard) ekranını yap: sıfırdan yeni proje aç, ara, sil
+- [x] Sol MSSQL Gezgini (şema içe aktarma ve tablo verisi görüntüleme/ekleme) panelini ekle
 
 ---
 

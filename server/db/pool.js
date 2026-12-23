@@ -67,6 +67,61 @@ export async function openDatabaseConnection(databaseName) {
   return pool.connect();
 }
 
+/**
+ * Kullanıcının seçtiği sunucu ve kimlik doğrulama ayarlarıyla geçici havuz bağlantısı açar.
+ * @param {object} opts
+ * @param {string} [opts.server='localhost']
+ * @param {string} [opts.database='master']
+ * @param {'windows'|'sql'} [opts.authType='windows']
+ * @param {string} [opts.user='']
+ * @param {string} [opts.password='']
+ * @param {number} [opts.port=1433]
+ */
+export async function openCustomConnection({
+  server = 'localhost',
+  database = 'master',
+  authType = 'windows',
+  user = '',
+  password = '',
+  port = 1433,
+} = {}) {
+  const safeServer = String(server || 'localhost').trim() || 'localhost';
+  const safeDb = String(database || 'master').trim() || 'master';
+  const useTrusted = authType !== 'sql';
+
+  if (useOdbc) {
+    const odbcDriver = process.env.DB_ODBC_DRIVER || 'ODBC Driver 18 for SQL Server';
+    const cleanServer = safeServer.replace(/;/g, '');
+    const cleanDb = safeDb.replace(/;/g, '');
+    const cleanUser = String(user || '').replace(/;/g, '');
+    const cleanPass = String(password || '').replace(/;/g, '');
+
+    const authPart = useTrusted
+      ? 'Trusted_Connection=Yes;'
+      : `Uid=${cleanUser};Pwd=${cleanPass};`;
+
+    const pool = new sql.ConnectionPool({
+      connectionString: `Driver={${odbcDriver}};Server=${cleanServer};Database=${cleanDb};${authPart}TrustServerCertificate=Yes;`,
+      pool: { max: 4, min: 0, idleTimeoutMillis: 15000 },
+    });
+    return pool.connect();
+  }
+
+  const pool = new sql.ConnectionPool({
+    server: safeServer,
+    port: Number(port) || 1433,
+    database: safeDb,
+    user: useTrusted ? undefined : String(user || ''),
+    password: useTrusted ? undefined : String(password || ''),
+    options: {
+      encrypt: (process.env.DB_ENCRYPT || 'false').toLowerCase() === 'true',
+      trustServerCertificate: true,
+    },
+    pool: { max: 4, min: 0, idleTimeoutMillis: 15000 },
+  });
+  return pool.connect();
+}
+
 function bindInputs(request, inputs = []) {
   for (const item of inputs) {
     if (Array.isArray(item)) {

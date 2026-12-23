@@ -111,3 +111,22 @@ export const shareApi = {
     }),
   getPublic: (slug) => request(`/share/${encodeURIComponent(slug)}`, { auth: false }),
 };
+
+export const mssqlApi = {
+  listDatabases: (connection) =>
+    request('/mssql/databases', { method: 'POST', body: { connection } }),
+  listTables: (connection, database) =>
+    request('/mssql/tables', { method: 'POST', body: { connection, database } }),
+  introspect: (connection, database, tables) =>
+    request('/mssql/introspect', { method: 'POST', body: { connection, database, tables } }),
+  fetchRows: (connection, database, schema, table, limit = 100) =>
+    request('/mssql/rows', {
+      method: 'POST',
+      body: { connection, database, schema, table, limit },
+    }),
+  insertRow: (connection, database, schema, table, values) =>
+    request('/mssql/rows/insert', {
+      method: 'POST',
+      body: { connection, database, schema, table, values },
+    }),
+};

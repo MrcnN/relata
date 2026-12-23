@@ -6,6 +6,7 @@ import { checkDbHealth } from './db/pool.js';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler.js';
 import { apiLimiter } from './middleware/rateLimiter.js';
 import authRoutes from './routes/auth.js';
+import mssqlRoutes from './routes/mssql.js';
 import projectRoutes from './routes/projects.js';
 import shareRoutes from './routes/share.js';
 import snapshotRoutes from './routes/snapshots.js';
@@ -45,6 +46,7 @@ app.get('/api/health', async (_req, res) => {
 });
 
 app.use('/api/auth', authRoutes);
+app.use('/api/mssql', mssqlRoutes);
 app.use('/api/projects/:projectId/snapshots', snapshotRoutes);
 app.use('/api/projects', projectRoutes);
 app.use('/api/share', shareRoutes);
