@@ -76,5 +76,6 @@
 - [x] Snapshot (sürüm kaydetme ve eski sürüme geri dönme) endpoint'lerini ve arayüzünü ekle
 - [x] Salt-okunur paylaşım linki (`GET /api/share/:slug` ve `/share/:slug` sayfası) oluştur
 - [x] Kök dizine `docker-compose.yml` (Microsoft SQL Server + Server + Client) ekle
+- [x] Route/modal lazy loading ve Vite code-splitting ile bundle optimizasyonu yap
 - [ ] Profesyonel `README.md` yaz (kullanıcı isteğiyle şimdilik ertelendi)
 - [ ] Frontend ve Backend'i canlıya al (örn. Vercel + Render/Railway) ve uçtan uca son testi yap

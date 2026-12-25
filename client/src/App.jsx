@@ -1,15 +1,35 @@
 import { Loader2 } from 'lucide-react';
-import { useEffect, useState } from 'react';
-import { AuthPage } from './pages/AuthPage.jsx';
-import { DashboardPage } from './pages/DashboardPage.jsx';
-import { EditorPage } from './pages/EditorPage.jsx';
-import { ShareViewPage } from './pages/ShareViewPage.jsx';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { useAuthStore } from './store/useAuthStore.js';
 import { useSchemaStore } from './store/useSchemaStore.js';
+
+const AuthPage = lazy(() =>
+  import('./pages/AuthPage.jsx').then((m) => ({ default: m.AuthPage }))
+);
+const DashboardPage = lazy(() =>
+  import('./pages/DashboardPage.jsx').then((m) => ({ default: m.DashboardPage }))
+);
+const EditorPage = lazy(() =>
+  import('./pages/EditorPage.jsx').then((m) => ({ default: m.EditorPage }))
+);
+const ShareViewPage = lazy(() =>
+  import('./pages/ShareViewPage.jsx').then((m) => ({ default: m.ShareViewPage }))
+);
 
 function extractShareSlug(pathname) {
   const match = String(pathname || '').match(/^\/share\/([^/]+)\/?$/);
   return match ? decodeURIComponent(match[1]) : null;
+}
+
+function FullscreenLoader({ message }) {
+  return (
+    <div className="flex min-h-screen items-center justify-center bg-relata-dark-canvas text-relata-white">
+      <div className="flex items-center gap-2.5 text-sm font-medium">
+        <Loader2 className="h-5 w-5 animate-spin text-relata-eyebrow" aria-hidden="true" />
+        <span>{message}</span>
+      </div>
+    </div>
+  );
 }
 
 export default function App() {
@@ -49,33 +69,24 @@ export default function App() {
     setShareSlugRoute(null);
   };
 
-  if (shareSlugRoute) {
-    return <ShareViewPage slug={shareSlugRoute} onNavigateHome={navigateHome} />;
-  }
+  let view = null;
 
-  if (isBootstrapping) {
-    return (
-      <div className="flex min-h-screen items-center justify-center bg-relata-dark-canvas text-relata-white">
-        <div className="flex items-center gap-2.5 text-sm font-medium">
-          <Loader2 className="h-5 w-5 animate-spin text-relata-eyebrow" aria-hidden="true" />
-          <span>Oturum kontrol ediliyor...</span>
-        </div>
-      </div>
+  if (shareSlugRoute) {
+    view = <ShareViewPage slug={shareSlugRoute} onNavigateHome={navigateHome} />;
+  } else if (isBootstrapping) {
+    return <FullscreenLoader message="Oturum kontrol ediliyor..." />;
+  } else if (!user) {
+    view = <AuthPage />;
+  } else if (!activeProjectId) {
+    view = <DashboardPage onOpenProject={(project) => loadProject(project)} />;
+  } else {
+    view = (
+      <EditorPage
+        onBackToDashboard={() => clearActiveProject()}
+        onPreviewShare={(slug) => navigateToShare(slug)}
+      />
     );
   }
 
-  if (!user) {
-    return <AuthPage />;
-  }
-
-  if (!activeProjectId) {
-    return <DashboardPage onOpenProject={(project) => loadProject(project)} />;
-  }
-
-  return (
-    <EditorPage
-      onBackToDashboard={() => clearActiveProject()}
-      onPreviewShare={(slug) => navigateToShare(slug)}
-    />
-  );
+  return <Suspense fallback={<FullscreenLoader message="Ekran yükleniyor..." />}>{view}</Suspense>;
 }

@@ -1,18 +1,37 @@
 import { ReactFlowProvider } from '@xyflow/react';
-import { useCallback, useEffect, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import { DiagramCanvas } from '../components/canvas/DiagramCanvas.jsx';
 import { InspectorPanel } from '../components/layout/InspectorPanel.jsx';
 import { LeftToolbar } from '../components/layout/LeftToolbar.jsx';
 import { Navbar } from '../components/layout/Navbar.jsx';
-import { MssqlDataModal } from '../components/mssql/MssqlDataModal.jsx';
 import { MssqlExplorerPanel } from '../components/mssql/MssqlExplorerPanel.jsx';
-import { MssqlQueryModal } from '../components/mssql/MssqlQueryModal.jsx';
-import { ImportExportModal } from '../components/sql/ImportExportModal.jsx';
-import { ShareProjectModal } from '../components/sql/ShareProjectModal.jsx';
-import { SnapshotsDrawer } from '../components/sql/SnapshotsDrawer.jsx';
-import { SqlPreviewDrawer } from '../components/sql/SqlPreviewDrawer.jsx';
 import { Button, Callout, Modal } from '../components/ui/index.js';
 import { useSchemaStore } from '../store/useSchemaStore.js';
+
+const MssqlDataModal = lazy(() =>
+  import('../components/mssql/MssqlDataModal.jsx').then((m) => ({ default: m.MssqlDataModal }))
+);
+const MssqlQueryModal = lazy(() =>
+  import('../components/mssql/MssqlQueryModal.jsx').then((m) => ({ default: m.MssqlQueryModal }))
+);
+const ImportExportModal = lazy(() =>
+  import('../components/sql/ImportExportModal.jsx').then((m) => ({
+    default: m.ImportExportModal,
+  }))
+);
+const ShareProjectModal = lazy(() =>
+  import('../components/sql/ShareProjectModal.jsx').then((m) => ({
+    default: m.ShareProjectModal,
+  }))
+);
+const SnapshotsDrawer = lazy(() =>
+  import('../components/sql/SnapshotsDrawer.jsx').then((m) => ({ default: m.SnapshotsDrawer }))
+);
+const SqlPreviewDrawer = lazy(() =>
+  import('../components/sql/SqlPreviewDrawer.jsx').then((m) => ({
+    default: m.SqlPreviewDrawer,
+  }))
+);
 
 function isEditableElement(target) {
   if (!target || !(target instanceof HTMLElement)) return false;
@@ -237,47 +256,61 @@ export function EditorPage({ onBackToDashboard, onPreviewShare }) {
           </Callout>
         </Modal>
 
-        <SqlPreviewDrawer
-          isOpen={isSqlDrawerOpen}
-          onClose={() => setIsSqlDrawerOpen(false)}
-          onOpenDiagnostics={() => {
-            setInspectorTab('diagnostics');
-            setIsInspectorOpen(true);
-          }}
-        />
+        <Suspense fallback={null}>
+          {isSqlDrawerOpen ? (
+            <SqlPreviewDrawer
+              isOpen={isSqlDrawerOpen}
+              onClose={() => setIsSqlDrawerOpen(false)}
+              onOpenDiagnostics={() => {
+                setInspectorTab('diagnostics');
+                setIsInspectorOpen(true);
+              }}
+            />
+          ) : null}
 
-        <ImportExportModal
-          isOpen={isImportExportOpen}
-          onClose={() => setIsImportExportOpen(false)}
-        />
+          {isImportExportOpen ? (
+            <ImportExportModal
+              isOpen={isImportExportOpen}
+              onClose={() => setIsImportExportOpen(false)}
+            />
+          ) : null}
 
-        <SnapshotsDrawer
-          isOpen={isSnapshotsOpen}
-          onClose={() => setIsSnapshotsOpen(false)}
-        />
+          {isSnapshotsOpen ? (
+            <SnapshotsDrawer
+              isOpen={isSnapshotsOpen}
+              onClose={() => setIsSnapshotsOpen(false)}
+            />
+          ) : null}
 
-        <ShareProjectModal
-          isOpen={isShareModalOpen}
-          onClose={() => setIsShareModalOpen(false)}
-          onPreviewShare={onPreviewShare}
-        />
+          {isShareModalOpen ? (
+            <ShareProjectModal
+              isOpen={isShareModalOpen}
+              onClose={() => setIsShareModalOpen(false)}
+              onPreviewShare={onPreviewShare}
+            />
+          ) : null}
 
-        <MssqlDataModal
-          isOpen={Boolean(dataModalTarget)}
-          onClose={() => setDataModalTarget(null)}
-          target={dataModalTarget}
-          connection={mssqlConnection}
-          onRowInserted={() => setMssqlRefreshSignal((n) => n + 1)}
-        />
+          {dataModalTarget ? (
+            <MssqlDataModal
+              isOpen={Boolean(dataModalTarget)}
+              onClose={() => setDataModalTarget(null)}
+              target={dataModalTarget}
+              connection={mssqlConnection}
+              onRowInserted={() => setMssqlRefreshSignal((n) => n + 1)}
+            />
+          ) : null}
 
-        <MssqlQueryModal
-          isOpen={isQueryModalOpen}
-          onClose={() => setIsQueryModalOpen(false)}
-          connection={mssqlConnection}
-          selectedDatabase={selectedMssqlDb}
-          onChangeDatabase={setSelectedMssqlDb}
-          onQueryExecuted={() => setMssqlRefreshSignal((n) => n + 1)}
-        />
+          {isQueryModalOpen ? (
+            <MssqlQueryModal
+              isOpen={isQueryModalOpen}
+              onClose={() => setIsQueryModalOpen(false)}
+              connection={mssqlConnection}
+              selectedDatabase={selectedMssqlDb}
+              onChangeDatabase={setSelectedMssqlDb}
+              onQueryExecuted={() => setMssqlRefreshSignal((n) => n + 1)}
+            />
+          ) : null}
+        </Suspense>
       </div>
     </ReactFlowProvider>
   );
