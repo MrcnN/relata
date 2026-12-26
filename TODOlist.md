@@ -79,5 +79,5 @@
 - [x] Kök dizine `docker-compose.yml` (Microsoft SQL Server + Server + Client) ekle
 - [x] Route/modal lazy loading ve Vite code-splitting ile bundle optimizasyonu yap
 - [x] Vercel (`client/vercel.json`, `VITE_API_URL`) ve Render (`render.yaml`, çoklu CORS, proxy) dağıtım yapılandırmalarını hazırla
-- [ ] Profesyonel `README.md` yaz (kullanıcı isteğiyle şimdilik ertelendi)
+- [x] Profesyonel `README.md` yaz (İngilizce, kısa ve öz proje özeti ve özellikler)
 - [ ] Frontend ve Backend'i canlıya al (örn. Vercel + Render/Railway) ve uçtan uca son testi yap
