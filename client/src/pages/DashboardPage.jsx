@@ -130,12 +130,15 @@ export function DashboardPage({ onOpenProject }) {
     }
   };
 
+  const totalTables = projects.reduce((sum, p) => sum + (Number(p.tableCount) || 0), 0);
+  const totalRelations = projects.reduce((sum, p) => sum + (Number(p.relationCount) || 0), 0);
+
   return (
     <div className="min-h-screen bg-relata-surface-canvas text-relata-text-body">
       {/* Üst Navbar (#0a1128) */}
       <header className="flex h-14 items-center justify-between border-b border-relata-dark-grid/60 bg-relata-navy px-6 text-relata-white">
         <div className="flex items-center gap-3">
-          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-relata-red text-relata-white">
+          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-relata-red text-relata-white shadow-sm">
             <Database className="h-4 w-4" aria-hidden="true" />
           </div>
           <div className="flex items-center gap-2">
@@ -147,9 +150,10 @@ export function DashboardPage({ onOpenProject }) {
         </div>
 
         <div className="flex items-center gap-3">
-          <span className="hidden text-xs font-medium text-relata-white/85 sm:inline">
-            {user?.name}
-          </span>
+          <div className="hidden items-center gap-2 rounded-full border border-relata-dark-grid bg-relata-dark-canvas px-3 py-1 sm:flex">
+            <span className="h-1.5 w-1.5 rounded-full bg-callout-tip-border" aria-hidden="true" />
+            <span className="text-xs font-medium text-relata-white/90">{user?.name}</span>
+          </div>
 
           <button
             type="button"
@@ -162,25 +166,60 @@ export function DashboardPage({ onOpenProject }) {
         </div>
       </header>
 
-      {/* İçerik */}
-      <main className="mx-auto max-w-6xl space-y-6 px-6 py-8">
-        <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+      {/* Koyu Grid Hero Özet Şeridi (#0b1a33 / #3b5478) */}
+      <section className="relative overflow-hidden border-b border-relata-dark-grid bg-relata-dark-canvas text-relata-white">
+        <div
+          className="pointer-events-none absolute inset-0 opacity-40"
+          style={{
+            backgroundImage:
+              'linear-gradient(to right, #3b5478 1px, transparent 1px), linear-gradient(to bottom, #3b5478 1px, transparent 1px)',
+            backgroundSize: '26px 26px',
+          }}
+          aria-hidden="true"
+        />
+        <div className="relative z-10 mx-auto flex max-w-6xl flex-col justify-between gap-5 px-6 py-7 sm:flex-row sm:items-center">
           <div>
-            <h1 className="text-2xl font-bold tracking-tight text-relata-text-primary">
+            <p className="font-mono text-[10px] font-semibold uppercase tracking-widest text-relata-eyebrow">
+              Microsoft SQL Server Çalışma Alanı
+            </p>
+            <h1 className="mt-1 text-2xl font-bold tracking-tight text-relata-white sm:text-3xl">
               Veritabanı Projelerim
             </h1>
-            <p className="mt-1 text-sm text-relata-text-secondary">
-              Tüm projeleriniz Microsoft SQL Server üzerinde saklanır; yeni bir boş proje oluşturun
-              veya mevcut bir projeyi açın.
+            <p className="mt-1 max-w-xl text-xs leading-relaxed text-relata-white/75 sm:text-sm">
+              Şemalarınızı doğrudan SQL Server üzerinde saklayın; görsel ER tuvali ile tasarlayın
+              ve canlı veritabanınıza senkronize edin.
             </p>
+
+            <div className="mt-4 flex flex-wrap items-center gap-2 font-mono text-xs">
+              <span className="inline-flex items-center gap-1.5 rounded-lg border border-relata-dark-grid bg-relata-navy/90 px-2.5 py-1 text-relata-white/90">
+                <FolderOpen className="h-3.5 w-3.5 text-relata-eyebrow" aria-hidden="true" />
+                <span>{projects.length} proje</span>
+              </span>
+              <span className="inline-flex items-center gap-1.5 rounded-lg border border-relata-dark-grid bg-relata-navy/90 px-2.5 py-1 text-relata-white/90">
+                <Table2 className="h-3.5 w-3.5 text-relata-blue" aria-hidden="true" />
+                <span>{totalTables} tablo</span>
+              </span>
+              <span className="inline-flex items-center gap-1.5 rounded-lg border border-relata-dark-grid bg-relata-navy/90 px-2.5 py-1 text-relata-white/90">
+                <GitBranch className="h-3.5 w-3.5 text-relata-blue" aria-hidden="true" />
+                <span>{totalRelations} ilişki</span>
+              </span>
+            </div>
           </div>
 
-          <Button variant="primary" size="lg" onClick={() => setIsCreateOpen(true)}>
+          <Button
+            variant="primary"
+            size="lg"
+            onClick={() => setIsCreateOpen(true)}
+            className="shrink-0 shadow-lg"
+          >
             <Plus className="h-4 w-4" aria-hidden="true" />
             <span>Yeni Proje Oluştur</span>
           </Button>
         </div>
+      </section>
 
+      {/* İçerik */}
+      <main className="mx-auto max-w-6xl space-y-6 px-6 py-7">
         {/* Arama Çubuğu */}
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="relative max-w-md flex-1">
@@ -194,7 +233,7 @@ export function DashboardPage({ onOpenProject }) {
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Proje adı veya açıklamaya göre ara..."
               aria-label="Proje ara"
-              className="w-full rounded-lg border border-relata-border-default bg-relata-white py-2 pl-9 pr-3 text-sm text-relata-text-primary transition-colors focus:border-relata-blue focus:outline-none focus:ring-2 focus:ring-relata-blue/25"
+              className="w-full rounded-xl border border-relata-border-default bg-relata-white py-2.5 pl-9 pr-3 text-sm text-relata-text-primary shadow-sm transition-colors focus:border-relata-blue focus:outline-none focus:ring-2 focus:ring-relata-blue/25"
             />
           </div>
 
@@ -215,13 +254,15 @@ export function DashboardPage({ onOpenProject }) {
             {[1, 2, 3].map((idx) => (
               <div
                 key={idx}
-                className="h-44 animate-pulse rounded-xl border border-relata-border-subtle bg-relata-white p-5"
+                className="h-48 animate-pulse rounded-2xl border border-relata-border-subtle bg-relata-white p-5"
               />
             ))}
           </div>
         ) : projects.length === 0 ? (
-          <div className="rounded-2xl border border-relata-border-subtle bg-relata-white p-10 text-center">
-            <FolderOpen className="mx-auto h-10 w-10 text-relata-text-secondary" aria-hidden="true" />
+          <div className="rounded-2xl border border-relata-border-subtle bg-relata-white p-10 text-center shadow-sm">
+            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl border border-relata-border-subtle bg-relata-surface-panel text-relata-blue">
+              <FolderOpen className="h-6 w-6" aria-hidden="true" />
+            </div>
             <h2 className="mt-3 text-base font-bold text-relata-text-primary">
               {searchQuery.trim() ? 'Aramayla Eşleşen Proje Yok' : 'Henüz Proje Oluşturulmamış'}
             </h2>
@@ -244,33 +285,40 @@ export function DashboardPage({ onOpenProject }) {
             {projects.map((project) => (
               <article
                 key={project.id}
-                className="flex flex-col justify-between rounded-xl border border-relata-border-subtle bg-relata-white p-5 shadow-sm transition-all hover:border-relata-blue hover:shadow-md"
+                onClick={() => handleOpenById(project.id)}
+                className="group flex cursor-pointer flex-col justify-between overflow-hidden rounded-2xl border border-relata-border-subtle bg-relata-white shadow-sm transition-all duration-150 hover:-translate-y-0.5 hover:border-relata-blue hover:shadow-lg"
               >
                 <div>
-                  <div className="flex items-start justify-between gap-2">
-                    <h2 className="line-clamp-1 text-base font-bold text-relata-text-primary">
-                      {project.name}
-                    </h2>
-                    <Badge variant="info">{formatDialectLabel(project.dialect)}</Badge>
-                  </div>
+                  <div className="h-1.5 w-full bg-relata-navy transition-colors group-hover:bg-relata-blue" />
+                  <div className="p-5 pb-3">
+                    <div className="flex items-start justify-between gap-2">
+                      <h2 className="line-clamp-1 text-base font-bold text-relata-text-primary group-hover:text-relata-blue">
+                        {project.name}
+                      </h2>
+                      <Badge variant="info">{formatDialectLabel(project.dialect)}</Badge>
+                    </div>
 
-                  <p className="mt-1.5 line-clamp-2 min-h-[34px] text-xs leading-relaxed text-relata-text-secondary">
-                    {project.description || 'Açıklama eklenmemiş.'}
-                  </p>
+                    <p className="mt-1.5 line-clamp-2 min-h-[34px] text-xs leading-relaxed text-relata-text-secondary">
+                      {project.description || 'Açıklama eklenmemiş.'}
+                    </p>
 
-                  <div className="mt-4 flex items-center gap-4 font-mono text-xs text-relata-text-body">
-                    <span className="inline-flex items-center gap-1">
-                      <Table2 className="h-3.5 w-3.5 text-relata-navy" aria-hidden="true" />
-                      {project.tableCount} tablo
-                    </span>
-                    <span className="inline-flex items-center gap-1">
-                      <GitBranch className="h-3.5 w-3.5 text-relata-blue" aria-hidden="true" />
-                      {project.relationCount} ilişki
-                    </span>
+                    <div className="mt-4 flex items-center gap-2.5 font-mono text-[11px] text-relata-text-body">
+                      <span className="inline-flex items-center gap-1 rounded-md border border-relata-border-subtle bg-relata-surface-panel px-2 py-0.5">
+                        <Table2 className="h-3 w-3 text-relata-navy" aria-hidden="true" />
+                        <span>{project.tableCount} tablo</span>
+                      </span>
+                      <span className="inline-flex items-center gap-1 rounded-md border border-relata-border-subtle bg-relata-surface-panel px-2 py-0.5">
+                        <GitBranch className="h-3 w-3 text-relata-blue" aria-hidden="true" />
+                        <span>{project.relationCount} ilişki</span>
+                      </span>
+                    </div>
                   </div>
                 </div>
 
-                <div className="mt-4 flex items-center justify-between gap-2 border-t border-relata-border-subtle pt-3">
+                <div
+                  onClick={(e) => e.stopPropagation()}
+                  className="flex items-center justify-between gap-2 border-t border-relata-border-subtle bg-relata-surface-panel/50 px-5 py-3"
+                >
                   <span className="text-[11px] text-relata-text-secondary">
                     {formatDate(project.updatedAt)}
                   </span>

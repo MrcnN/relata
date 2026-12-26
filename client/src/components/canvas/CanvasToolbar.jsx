@@ -67,14 +67,14 @@ export function CanvasToolbar({ onEnsureInspectorOpen }) {
       role="toolbar"
       aria-label="Canvas kontrol çubuğu"
       className={[
-        'absolute left-4 top-4 z-20 flex flex-wrap items-center gap-1 rounded-xl border px-2 py-1.5 backdrop-blur-sm',
+        'absolute left-4 top-4 z-20 flex flex-wrap items-center gap-1 rounded-2xl border px-2.5 py-1.5 backdrop-blur-md',
         containerClass,
       ].join(' ')}
     >
       <button
         type="button"
         onClick={handleAddTable}
-        className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-relata-red px-2.5 text-xs font-medium text-relata-white transition-colors hover:bg-relata-red-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-relata-blue"
+        className="inline-flex h-8 items-center gap-1.5 rounded-xl bg-relata-red px-3 text-xs font-semibold text-relata-white shadow-sm transition-colors hover:bg-relata-red-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-relata-blue"
       >
         <Plus className="h-3.5 w-3.5" aria-hidden="true" />
         <span>Yeni Tablo</span>

@@ -33,7 +33,7 @@ export function InspectorPanel({ activeTab, onChangeTab, onClose, onRequestDelet
   return (
     <aside
       aria-label="Sağ Özellikler ve Doğrulama Paneli"
-      className="flex w-80 shrink-0 flex-col border-l border-relata-border-subtle bg-relata-surface-panel"
+      className="flex w-[304px] shrink-0 flex-col border-l border-relata-border-subtle bg-relata-surface-panel"
     >
       <div className="flex items-center justify-between border-b border-relata-border-subtle bg-relata-white px-3 pt-2">
         <div className="flex items-center gap-1" role="tablist" aria-label="Inspector sekmeleri">

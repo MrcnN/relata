@@ -258,7 +258,7 @@ export function MssqlExplorerPanel({
     <>
       <aside
         aria-label="MSSQL Veritabanı Gezgini"
-        className="flex w-72 shrink-0 flex-col border-r border-relata-border-subtle bg-relata-surface-panel"
+        className="flex w-[272px] shrink-0 flex-col border-r border-relata-border-subtle bg-relata-surface-panel"
       >
         {/* Lacivert (#0a1128) Başlık Şeridi */}
         <div className="flex items-center justify-between border-b border-relata-dark-grid/60 bg-relata-navy px-3.5 py-2.5 text-relata-white">

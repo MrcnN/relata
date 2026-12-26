@@ -6,7 +6,7 @@ import {
   ReactFlow,
 } from '@xyflow/react';
 import { useCallback, useMemo, useRef } from 'react';
-import { Plus } from 'lucide-react';
+import { Database, Plus } from 'lucide-react';
 import { TABLE_ACCENT_MAP } from '../../store/schemaConstants.js';
 import { useSchemaStore } from '../../store/useSchemaStore.js';
 import { Button } from '../ui/index.js';
@@ -220,12 +220,22 @@ export function DiagramCanvas({ onRequestDeleteTable, onOpenInspector }) {
         <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center p-6">
           <div
             className={[
-              'pointer-events-auto max-w-sm rounded-xl border p-6 text-center shadow-lg',
+              'pointer-events-auto max-w-md rounded-2xl border p-7 text-center shadow-xl backdrop-blur-md',
               isDark
-                ? 'border-relata-dark-grid bg-relata-navy text-relata-white'
-                : 'border-relata-border-subtle bg-relata-white text-relata-text-body',
+                ? 'border-relata-dark-grid bg-relata-navy/95 text-relata-white'
+                : 'border-relata-border-subtle bg-relata-white/95 text-relata-text-body',
             ].join(' ')}
           >
+            <div
+              className={[
+                'mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-xl border',
+                isDark
+                  ? 'border-relata-dark-grid bg-relata-dark-canvas text-relata-eyebrow'
+                  : 'border-relata-border-subtle bg-relata-surface-panel text-relata-blue',
+              ].join(' ')}
+            >
+              <Database className="h-6 w-6" aria-hidden="true" />
+            </div>
             <h2
               className={[
                 'text-base font-bold',
@@ -236,16 +246,16 @@ export function DiagramCanvas({ onRequestDeleteTable, onOpenInspector }) {
             </h2>
             <p
               className={[
-                'mt-1.5 text-xs leading-relaxed',
+                'mt-2 text-xs leading-relaxed',
                 isDark ? 'text-relata-white/75' : 'text-relata-text-secondary',
               ].join(' ')}
             >
-              Yeni bir tablo ekleyebilir veya &quot;İçe / Dışa Aktar&quot; ile mevcut SQL DDL
-              kodunuzdan diyagram üretebilirsiniz.
+              Sıfırdan yeni tablo oluşturabilir, soldaki <strong>MSSQL Gezgini</strong> ile mevcut
+              SQL Server veritabanınızı aktarabilir veya SQL DDL içe alabilirsiniz.
             </p>
-            <div className="mt-4 flex flex-wrap justify-center gap-2">
-              <Button variant="primary" size="sm" onClick={() => addTable({ x: 180, y: 140 })}>
-                <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+            <div className="mt-5 flex flex-wrap justify-center gap-2">
+              <Button variant="primary" size="md" onClick={() => addTable({ x: 180, y: 140 })}>
+                <Plus className="h-4 w-4" aria-hidden="true" />
                 <span>İlk Tabloyu Ekle</span>
               </Button>
             </div>
@@ -255,17 +265,19 @@ export function DiagramCanvas({ onRequestDeleteTable, onOpenInspector }) {
 
       <div
         className={[
-          'pointer-events-none absolute bottom-3 left-4 z-10 flex items-center gap-2 rounded-md border px-2.5 py-1 font-mono text-[11px]',
+          'pointer-events-none absolute bottom-3 left-4 z-10 flex items-center gap-2.5 rounded-xl border px-3 py-1.5 font-mono text-[11px] shadow-md backdrop-blur-md',
           isDark
-            ? 'border-relata-dark-grid bg-relata-navy/90 text-relata-white/80'
+            ? 'border-relata-dark-grid bg-relata-navy/90 text-relata-white/85'
             : 'border-relata-border-subtle bg-relata-white/95 text-relata-text-secondary',
         ].join(' ')}
       >
-        <span>
+        <span className="font-semibold">
           {tables.length} tablo · {relations.length} ilişki
         </span>
-        <span aria-hidden="true">·</span>
-        <span>{isDark ? '#0b1a33 / #3b5478' : '#f8fafc / #e5e7eb'}</span>
+        <span className="hidden sm:inline" aria-hidden="true">
+          ·
+        </span>
+        <span className="hidden opacity-80 sm:inline">Tutamacı sürükle: FK · Del: Sil</span>
       </div>
     </main>
   );
