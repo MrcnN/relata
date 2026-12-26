@@ -1,5 +1,21 @@
 const TOKEN_STORAGE_KEY = 'relata-auth-token';
 
+/**
+ * Ortama göre API istek URL'sini üretir.
+ * VITE_API_URL tanımlı değilse aynı origin üzerindeki `/api` proxy'sini kullanır.
+ * @param {string} path
+ * @param {string} [rawBaseUrl]
+ */
+export function buildApiUrl(path, rawBaseUrl = import.meta.env?.VITE_API_URL || '') {
+  const cleanPath = path.startsWith('/') ? path : `/${path}`;
+  const trimmedBase = String(rawBaseUrl || '').trim().replace(/\/+$/, '');
+  if (!trimmedBase) {
+    return `/api${cleanPath}`;
+  }
+  const apiPrefix = trimmedBase.endsWith('/api') ? trimmedBase : `${trimmedBase}/api`;
+  return `${apiPrefix}${cleanPath}`;
+}
+
 export class ApiError extends Error {
   constructor(message, status, data = null) {
     super(message);
@@ -39,7 +55,7 @@ async function request(path, { method = 'GET', body, auth = true } = {}) {
 
   let response;
   try {
-    response = await fetch(`/api${path}`, {
+    response = await fetch(buildApiUrl(path), {
       method,
       headers,
       body: body !== undefined ? JSON.stringify(body) : undefined,

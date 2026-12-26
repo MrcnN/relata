@@ -4,6 +4,15 @@ const useOdbc = (process.env.DB_DRIVER || 'msnodesqlv8').toLowerCase() === 'msno
 const driverModule = await import(useOdbc ? 'mssql/msnodesqlv8.js' : 'mssql');
 export const sql = driverModule.default;
 
+function buildTediousOptions(encryptOverride) {
+  const envEncrypt = (process.env.DB_ENCRYPT || 'false').toLowerCase() === 'true';
+  const trustCert = (process.env.DB_TRUST_SERVER_CERT || 'true').toLowerCase() !== 'false';
+  return {
+    encrypt: typeof encryptOverride === 'boolean' ? encryptOverride : envEncrypt,
+    trustServerCertificate: trustCert,
+  };
+}
+
 function buildConfig(databaseName) {
   const server = process.env.DB_SERVER || 'localhost';
   const database = databaseName || process.env.DB_DATABASE || 'relata';
@@ -32,10 +41,9 @@ function buildConfig(databaseName) {
     database,
     user: process.env.DB_USER,
     password: process.env.DB_PASSWORD,
-    options: {
-      encrypt: (process.env.DB_ENCRYPT || 'false').toLowerCase() === 'true',
-      trustServerCertificate: true,
-    },
+    connectionTimeout: Number(process.env.DB_CONNECT_TIMEOUT) || 15000,
+    requestTimeout: Number(process.env.DB_REQUEST_TIMEOUT) || 30000,
+    options: buildTediousOptions(),
     pool: { max: 10, min: 0, idleTimeoutMillis: 30000 },
   };
 }
@@ -113,10 +121,9 @@ export async function openCustomConnection({
     database: safeDb,
     user: useTrusted ? undefined : String(user || ''),
     password: useTrusted ? undefined : String(password || ''),
-    options: {
-      encrypt: (process.env.DB_ENCRYPT || 'false').toLowerCase() === 'true',
-      trustServerCertificate: true,
-    },
+    connectionTimeout: Number(process.env.DB_CONNECT_TIMEOUT) || 15000,
+    requestTimeout: Number(process.env.DB_REQUEST_TIMEOUT) || 30000,
+    options: buildTediousOptions(),
     pool: { max: 4, min: 0, idleTimeoutMillis: 15000 },
   });
   return pool.connect();

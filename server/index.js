@@ -5,6 +5,7 @@ import { runMigrations } from './db/migrate.js';
 import { checkDbHealth } from './db/pool.js';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler.js';
 import { apiLimiter } from './middleware/rateLimiter.js';
+import { buildCorsOriginChecker } from './utils/corsConfig.js';
 import authRoutes from './routes/auth.js';
 import mssqlRoutes from './routes/mssql.js';
 import projectRoutes from './routes/projects.js';
@@ -14,10 +15,12 @@ import snapshotRoutes from './routes/snapshots.js';
 const app = express();
 const PORT = Number(process.env.PORT) || 3001;
 const CLIENT_URL = process.env.CLIENT_URL || 'http://localhost:5173';
+const TRUST_PROXY = process.env.TRUST_PROXY !== undefined ? Number(process.env.TRUST_PROXY) : 1;
 
+app.set('trust proxy', Number.isNaN(TRUST_PROXY) ? 1 : TRUST_PROXY);
 app.use(
   cors({
-    origin: CLIENT_URL,
+    origin: buildCorsOriginChecker(CLIENT_URL),
     credentials: true,
   })
 );
