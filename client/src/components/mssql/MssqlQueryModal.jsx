@@ -37,6 +37,7 @@ export function MssqlQueryModal({
   connection,
   selectedDatabase,
   onChangeDatabase,
+  initialSqlText = '',
   onQueryExecuted,
 }) {
   const [databases, setDatabases] = useState([]);
@@ -48,6 +49,14 @@ export function MssqlQueryModal({
 
   const canvasTables = useSchemaStore((state) => state.tables);
   const canvasRelations = useSchemaStore((state) => state.relations);
+
+  useEffect(() => {
+    if (isOpen && initialSqlText) {
+      setSqlText(initialSqlText);
+      setResult(null);
+      setErrorMessage('');
+    }
+  }, [isOpen, initialSqlText]);
 
   useEffect(() => {
     if (!isOpen) return;

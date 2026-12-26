@@ -69,6 +69,7 @@
 - [x] Frontend'de gerçek kullanıcı Giriş/Kayıt sayfasını ekle
 - [x] Projelerim (Dashboard) ekranını yap: sıfırdan yeni proje aç, ara, sil
 - [x] Sol MSSQL Gezgini (veritabanı oluşturma, T-SQL sorgu konsolu, şema uygulama ve arama/sıralama/sayfalamalı canlı tablo CRUD) panelini ekle
+- [x] MSSQL Gezgini View / Stored Procedure inceleme ve Tuval–SQL Server Şema Diff modalını ekle
 
 ---
 

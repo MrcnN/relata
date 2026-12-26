@@ -5,6 +5,8 @@ import {
   ChevronRight,
   Database,
   Eye,
+  FileCode2,
+  GitCompareArrows,
   Plus,
   RefreshCw,
   Server,
@@ -37,6 +39,8 @@ export function MssqlExplorerPanel({
   onChangeDatabase,
   refreshSignal,
   onOpenTableData,
+  onOpenObject,
+  onOpenSchemaDiff,
   onOpenQueryConsole,
   onClose,
 }) {
@@ -57,6 +61,9 @@ export function MssqlExplorerPanel({
   const [serverLabel, setServerLabel] = useState('');
   const [databases, setDatabases] = useState([]);
   const [tables, setTables] = useState([]);
+  const [views, setViews] = useState([]);
+  const [procedures, setProcedures] = useState([]);
+  const [activeObjectTab, setActiveObjectTab] = useState('tables');
   const [selectedTableKeys, setSelectedTableKeys] = useState(new Set());
   const [importMode, setImportMode] = useState('replace');
 
@@ -111,6 +118,8 @@ export function MssqlExplorerPanel({
   const fetchTables = useCallback(async (connConfig, dbName) => {
     if (!dbName) {
       setTables([]);
+      setViews([]);
+      setProcedures([]);
       return;
     }
     setIsLoadingTables(true);
@@ -119,10 +128,14 @@ export function MssqlExplorerPanel({
       const data = await mssqlApi.listTables(connConfig, dbName);
       const list = data.tables || [];
       setTables(list);
+      setViews(data.views || []);
+      setProcedures(data.procedures || []);
       setSelectedTableKeys(new Set(list.map((t) => t.fullName)));
     } catch (error) {
       setTables([]);
-      setErrorMessage(error.message || 'Tablo listesi alınamadı.');
+      setViews([]);
+      setProcedures([]);
+      setErrorMessage(error.message || 'Nesne listesi alınamadı.');
     } finally {
       setIsLoadingTables(false);
     }
@@ -443,13 +456,32 @@ export function MssqlExplorerPanel({
           </div>
         ) : null}
 
-        {/* Tablolar Listesi */}
+        {/* Nesne Sekmeleri ve Listesi (Tablolar / Views / Prosedürler) */}
         <div className="flex min-h-0 flex-1 flex-col p-3">
-          <div className="mb-2 flex items-center justify-between gap-2">
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-relata-text-secondary">
-              Tablolar ({tables.length})
-            </span>
-            {tables.length > 0 ? (
+          <div className="mb-2 grid grid-cols-3 gap-1 rounded-md border border-relata-border-subtle bg-relata-white p-0.5">
+            {[
+              { id: 'tables', label: `Tablo (${tables.length})` },
+              { id: 'views', label: `View (${views.length})` },
+              { id: 'procs', label: `Proc (${procedures.length})` },
+            ].map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setActiveObjectTab(tab.id)}
+                className={[
+                  'rounded py-1 text-[10px] font-semibold transition-colors',
+                  activeObjectTab === tab.id
+                    ? 'bg-relata-blue text-relata-white'
+                    : 'text-relata-text-secondary hover:text-relata-text-primary',
+                ].join(' ')}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+
+          {activeObjectTab === 'tables' && tables.length > 0 ? (
+            <div className="mb-1.5 flex items-center justify-end">
               <button
                 type="button"
                 onClick={handleToggleAll}
@@ -457,67 +489,147 @@ export function MssqlExplorerPanel({
               >
                 {selectedTableKeys.size === tables.length ? 'Seçimi Kaldır' : 'Tümünü Seç'}
               </button>
-            ) : null}
-          </div>
+            </div>
+          ) : null}
 
           <div className="flex-1 space-y-1.5 overflow-y-auto pr-0.5">
             {isLoadingTables ? (
               <p className="py-6 text-center text-xs text-relata-text-secondary">
-                Tablolar yükleniyor...
+                Veritabanı nesneleri yükleniyor...
               </p>
-            ) : tables.length === 0 ? (
-              <div className="rounded-lg border border-relata-border-subtle bg-relata-white p-3 text-center text-xs text-relata-text-secondary">
-                Bu veritabanında kullanıcı tablosu bulunamadı. Tuvaldeki tasarımı aşağıdan uygulayabilirsiniz.
-              </div>
-            ) : (
-              tables.map((tbl) => {
-                const checked = selectedTableKeys.has(tbl.fullName);
-                return (
+            ) : activeObjectTab === 'tables' ? (
+              tables.length === 0 ? (
+                <div className="rounded-lg border border-relata-border-subtle bg-relata-white p-3 text-center text-xs text-relata-text-secondary">
+                  Bu veritabanında kullanıcı tablosu bulunamadı. Tuvaldeki tasarımı aşağıdan uygulayabilirsiniz.
+                </div>
+              ) : (
+                tables.map((tbl) => {
+                  const checked = selectedTableKeys.has(tbl.fullName);
+                  return (
+                    <div
+                      key={tbl.fullName}
+                      className={[
+                        'flex items-center justify-between gap-1.5 rounded-lg border px-2.5 py-2 transition-colors',
+                        checked
+                          ? 'border-relata-blue/50 bg-relata-white'
+                          : 'border-relata-border-subtle bg-relata-white/70',
+                      ].join(' ')}
+                    >
+                      <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-2">
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={() => toggleTableSelection(tbl.fullName)}
+                          className="h-3.5 w-3.5 rounded border-relata-border-default text-relata-blue focus:ring-relata-blue"
+                        />
+                        <Table2 className="h-3.5 w-3.5 shrink-0 text-relata-navy" aria-hidden="true" />
+                        <div className="min-w-0">
+                          <p className="truncate font-mono text-xs font-semibold text-relata-text-primary">
+                            {tbl.schema === 'dbo' ? tbl.name : tbl.fullName}
+                          </p>
+                          <p className="font-mono text-[10px] text-relata-text-secondary">
+                            {tbl.rowCount} satır
+                          </p>
+                        </div>
+                      </label>
+
+                      <button
+                        type="button"
+                        onClick={() =>
+                          onOpenTableData({
+                            database: selectedDatabase,
+                            schema: tbl.schema,
+                            table: tbl.name,
+                          })
+                        }
+                        title={`${tbl.name} verilerini görüntüle / düzenle`}
+                        className="inline-flex shrink-0 items-center gap-1 rounded-md border border-relata-border-default bg-relata-surface-panel px-2 py-1 text-[11px] font-medium text-relata-text-primary transition-colors hover:border-relata-blue hover:bg-callout-info-bg hover:text-relata-blue focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-relata-blue"
+                      >
+                        <Eye className="h-3 w-3" aria-hidden="true" />
+                        <span>Veri</span>
+                      </button>
+                    </div>
+                  );
+                })
+              )
+            ) : activeObjectTab === 'views' ? (
+              views.length === 0 ? (
+                <div className="rounded-lg border border-relata-border-subtle bg-relata-white p-3 text-center text-xs text-relata-text-secondary">
+                  Bu veritabanında kullanıcı View nesnesi bulunmuyor.
+                </div>
+              ) : (
+                views.map((v) => (
                   <div
-                    key={tbl.fullName}
-                    className={[
-                      'flex items-center justify-between gap-1.5 rounded-lg border px-2.5 py-2 transition-colors',
-                      checked
-                        ? 'border-relata-blue/50 bg-relata-white'
-                        : 'border-relata-border-subtle bg-relata-white/70',
-                    ].join(' ')}
+                    key={v.fullName}
+                    className="flex items-center justify-between gap-1.5 rounded-lg border border-relata-border-subtle bg-relata-white px-2.5 py-2"
                   >
-                    <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-2">
-                      <input
-                        type="checkbox"
-                        checked={checked}
-                        onChange={() => toggleTableSelection(tbl.fullName)}
-                        className="h-3.5 w-3.5 rounded border-relata-border-default text-relata-blue focus:ring-relata-blue"
-                      />
-                      <Table2 className="h-3.5 w-3.5 shrink-0 text-relata-navy" aria-hidden="true" />
+                    <div className="flex min-w-0 items-center gap-2">
+                      <Eye className="h-3.5 w-3.5 shrink-0 text-relata-blue" aria-hidden="true" />
                       <div className="min-w-0">
                         <p className="truncate font-mono text-xs font-semibold text-relata-text-primary">
-                          {tbl.schema === 'dbo' ? tbl.name : tbl.fullName}
+                          {v.schema === 'dbo' ? v.name : v.fullName}
                         </p>
-                        <p className="font-mono text-[10px] text-relata-text-secondary">
-                          {tbl.rowCount} satır
-                        </p>
+                        <p className="font-mono text-[10px] text-relata-text-secondary">VIEW</p>
                       </div>
-                    </label>
+                    </div>
 
                     <button
                       type="button"
                       onClick={() =>
-                        onOpenTableData({
+                        onOpenObject?.({
                           database: selectedDatabase,
-                          schema: tbl.schema,
-                          table: tbl.name,
+                          schema: v.schema,
+                          name: v.name,
+                          kind: 'view',
                         })
                       }
-                      title={`${tbl.name} verilerini görüntüle / düzenle`}
-                      className="inline-flex shrink-0 items-center gap-1 rounded-md border border-relata-border-default bg-relata-surface-panel px-2 py-1 text-[11px] font-medium text-relata-text-primary transition-colors hover:border-relata-blue hover:bg-callout-info-bg hover:text-relata-blue focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-relata-blue"
+                      className="inline-flex shrink-0 items-center gap-1 rounded-md border border-relata-border-default bg-relata-surface-panel px-2 py-1 text-[11px] font-medium text-relata-text-primary transition-colors hover:border-relata-blue hover:bg-callout-info-bg hover:text-relata-blue"
                     >
-                      <Eye className="h-3 w-3" aria-hidden="true" />
-                      <span>Veri</span>
+                      <FileCode2 className="h-3 w-3" aria-hidden="true" />
+                      <span>İncele</span>
                     </button>
                   </div>
-                );
-              })
+                ))
+              )
+            ) : procedures.length === 0 ? (
+              <div className="rounded-lg border border-relata-border-subtle bg-relata-white p-3 text-center text-xs text-relata-text-secondary">
+                Bu veritabanında Stored Procedure bulunmuyor.
+              </div>
+            ) : (
+              procedures.map((p) => (
+                <div
+                  key={p.fullName}
+                  className="flex items-center justify-between gap-1.5 rounded-lg border border-relata-border-subtle bg-relata-white px-2.5 py-2"
+                >
+                  <div className="flex min-w-0 items-center gap-2">
+                    <FileCode2 className="h-3.5 w-3.5 shrink-0 text-relata-navy" aria-hidden="true" />
+                    <div className="min-w-0">
+                      <p className="truncate font-mono text-xs font-semibold text-relata-text-primary">
+                        {p.schema === 'dbo' ? p.name : p.fullName}
+                      </p>
+                      <p className="font-mono text-[10px] text-relata-text-secondary">
+                        {p.paramCount > 0 ? `${p.paramCount} parametre` : 'parametresiz'}
+                      </p>
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onOpenObject?.({
+                        database: selectedDatabase,
+                        schema: p.schema,
+                        name: p.name,
+                        kind: 'procedure',
+                      })
+                    }
+                    className="inline-flex shrink-0 items-center gap-1 rounded-md border border-relata-border-default bg-relata-surface-panel px-2 py-1 text-[11px] font-medium text-relata-text-primary transition-colors hover:border-relata-blue hover:bg-callout-info-bg hover:text-relata-blue"
+                  >
+                    <FileCode2 className="h-3 w-3" aria-hidden="true" />
+                    <span>İncele</span>
+                  </button>
+                </div>
+              ))
             )}
           </div>
         </div>
@@ -562,16 +674,27 @@ export function MssqlExplorerPanel({
             </span>
           </Button>
 
-          <Button
-            variant="secondary"
-            size="sm"
-            fullWidth
-            disabled={!selectedDatabase || isSystemDbSelected || canvasTables.length === 0}
-            onClick={handleOpenApplyModal}
-          >
-            <Upload className="h-3.5 w-3.5 text-relata-blue" aria-hidden="true" />
-            <span>Tuvali SQL Server&apos;a Uygula</span>
-          </Button>
+          <div className="grid grid-cols-2 gap-1.5">
+            <Button
+              variant="secondary"
+              size="sm"
+              disabled={!selectedDatabase}
+              onClick={onOpenSchemaDiff}
+            >
+              <GitCompareArrows className="h-3.5 w-3.5 text-relata-blue" aria-hidden="true" />
+              <span>Şema Diff</span>
+            </Button>
+
+            <Button
+              variant="secondary"
+              size="sm"
+              disabled={!selectedDatabase || isSystemDbSelected || canvasTables.length === 0}
+              onClick={handleOpenApplyModal}
+            >
+              <Upload className="h-3.5 w-3.5 text-relata-blue" aria-hidden="true" />
+              <span>SQL&apos;e Uygula</span>
+            </Button>
+          </div>
 
           <Button
             variant="secondary"

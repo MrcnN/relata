@@ -22,6 +22,7 @@ import {
   splitSqlBatches,
   SYSTEM_DATABASES,
 } from '../utils/mssqlHelpers.js';
+import { computeSchemaDiff } from '../utils/schemaDiff.js';
 
 const router = Router();
 router.use(requireAuth);
@@ -116,6 +117,66 @@ async function fetchTableColumnsWithPk(dbPool, objectId) {
     );
 
   return colsRes.recordset;
+}
+
+async function introspectRawDatabaseMetadata(dbPool) {
+  const [tablesRes, colsRes, idxRes, fkRes] = await Promise.all([
+    dbPool.request().query(
+      `SELECT t.object_id, s.name AS schema_name, t.name AS table_name
+       FROM sys.tables t
+       INNER JOIN sys.schemas s ON s.schema_id = t.schema_id
+       WHERE t.is_ms_shipped = 0
+       ORDER BY s.name, t.name`
+    ),
+    dbPool.request().query(
+      `SELECT
+         c.object_id,
+         c.column_id,
+         c.name AS column_name,
+         tp.name AS data_type,
+         c.max_length,
+         c.precision,
+         c.scale,
+         c.is_nullable,
+         c.is_identity,
+         dc.definition AS default_definition
+       FROM sys.columns c
+       INNER JOIN sys.types tp ON tp.user_type_id = c.user_type_id
+       LEFT JOIN sys.default_constraints dc ON dc.object_id = c.default_object_id
+       ORDER BY c.object_id, c.column_id`
+    ),
+    dbPool.request().query(
+      `SELECT
+         ic.object_id,
+         ic.column_id,
+         i.is_primary_key,
+         i.is_unique,
+         i.is_unique_constraint,
+         COUNT(*) OVER (PARTITION BY ic.object_id, ic.index_id) AS col_count
+       FROM sys.index_columns ic
+       INNER JOIN sys.indexes i ON i.object_id = ic.object_id AND i.index_id = ic.index_id
+       WHERE ic.is_included_column = 0`
+    ),
+    dbPool.request().query(
+      `SELECT
+         fk.name AS fk_name,
+         fkc.parent_object_id,
+         fkc.parent_column_id,
+         fkc.referenced_object_id,
+         fkc.referenced_column_id,
+         fk.delete_referential_action_desc,
+         fk.update_referential_action_desc
+       FROM sys.foreign_keys fk
+       INNER JOIN sys.foreign_key_columns fkc ON fkc.constraint_object_id = fk.object_id`
+    ),
+  ]);
+
+  return {
+    tables: tablesRes.recordset,
+    columns: colsRes.recordset,
+    indexes: idxRes.recordset,
+    fks: fkRes.recordset,
+  };
 }
 
 function bindPrimaryKeyWhereClause(request, pkCols, pkValues) {
@@ -242,34 +303,69 @@ router.post('/tables', async (req, res, next) => {
   const conn = normalizeConnection(req.body?.connection);
   try {
     const payload = await withVerifiedDatabase(conn, req.body?.database, async (dbPool, dbName) => {
-      const result = await dbPool.request().query(
-        `SELECT
-           s.name AS schema_name,
-           t.name AS table_name,
-           ISNULL(SUM(p.rows), 0) AS row_count
-         FROM sys.tables t
-         INNER JOIN sys.schemas s ON s.schema_id = t.schema_id
-         LEFT JOIN sys.partitions p ON p.object_id = t.object_id AND p.index_id IN (0, 1)
-         WHERE t.is_ms_shipped = 0
-         GROUP BY s.name, t.name
-         ORDER BY s.name ASC, t.name ASC`
-      );
+      const [tableResult, viewResult, procResult] = await Promise.all([
+        dbPool.request().query(
+          `SELECT
+             s.name AS schema_name,
+             t.name AS table_name,
+             ISNULL(SUM(p.rows), 0) AS row_count
+           FROM sys.tables t
+           INNER JOIN sys.schemas s ON s.schema_id = t.schema_id
+           LEFT JOIN sys.partitions p ON p.object_id = t.object_id AND p.index_id IN (0, 1)
+           WHERE t.is_ms_shipped = 0
+           GROUP BY s.name, t.name
+           ORDER BY s.name ASC, t.name ASC`
+        ),
+        dbPool.request().query(
+          `SELECT s.name AS schema_name, v.name AS view_name, v.modify_date
+           FROM sys.views v
+           INNER JOIN sys.schemas s ON s.schema_id = v.schema_id
+           WHERE v.is_ms_shipped = 0
+           ORDER BY s.name ASC, v.name ASC`
+        ),
+        dbPool.request().query(
+          `SELECT
+             s.name AS schema_name,
+             p.name AS proc_name,
+             p.modify_date,
+             COUNT(pr.parameter_id) AS param_count
+           FROM sys.procedures p
+           INNER JOIN sys.schemas s ON s.schema_id = p.schema_id
+           LEFT JOIN sys.parameters pr ON pr.object_id = p.object_id AND pr.parameter_id > 0
+           WHERE p.is_ms_shipped = 0
+           GROUP BY s.name, p.name, p.modify_date
+           ORDER BY s.name ASC, p.name ASC`
+        ),
+      ]);
 
       return {
         ok: true,
         database: dbName,
-        tables: result.recordset.map((row) => ({
+        tables: tableResult.recordset.map((row) => ({
           schema: row.schema_name,
           name: row.table_name,
           fullName: `${row.schema_name}.${row.table_name}`,
           rowCount: Number(row.row_count) || 0,
+        })),
+        views: viewResult.recordset.map((row) => ({
+          schema: row.schema_name,
+          name: row.view_name,
+          fullName: `${row.schema_name}.${row.view_name}`,
+          modifyDate: row.modify_date,
+        })),
+        procedures: procResult.recordset.map((row) => ({
+          schema: row.schema_name,
+          name: row.proc_name,
+          fullName: `${row.schema_name}.${row.proc_name}`,
+          paramCount: Number(row.param_count) || 0,
+          modifyDate: row.modify_date,
         })),
       };
     });
 
     return res.json(payload);
   } catch (error) {
-    return handleRouteError(res, next, error, 'tablo listeleme');
+    return handleRouteError(res, next, error, 'nesne listeleme');
   }
 });
 
@@ -279,58 +375,13 @@ router.post('/introspect', async (req, res, next) => {
 
   try {
     const payload = await withVerifiedDatabase(conn, req.body?.database, async (dbPool, dbName) => {
-      const [tablesRes, colsRes, idxRes, fkRes] = await Promise.all([
-        dbPool.request().query(
-          `SELECT t.object_id, s.name AS schema_name, t.name AS table_name
-           FROM sys.tables t
-           INNER JOIN sys.schemas s ON s.schema_id = t.schema_id
-           WHERE t.is_ms_shipped = 0
-           ORDER BY s.name, t.name`
-        ),
-        dbPool.request().query(
-          `SELECT
-             c.object_id,
-             c.column_id,
-             c.name AS column_name,
-             tp.name AS data_type,
-             c.max_length,
-             c.precision,
-             c.scale,
-             c.is_nullable,
-             c.is_identity,
-             dc.definition AS default_definition
-           FROM sys.columns c
-           INNER JOIN sys.types tp ON tp.user_type_id = c.user_type_id
-           LEFT JOIN sys.default_constraints dc ON dc.object_id = c.default_object_id
-           ORDER BY c.object_id, c.column_id`
-        ),
-        dbPool.request().query(
-          `SELECT
-             ic.object_id,
-             ic.column_id,
-             i.is_primary_key,
-             i.is_unique,
-             i.is_unique_constraint,
-             COUNT(*) OVER (PARTITION BY ic.object_id, ic.index_id) AS col_count
-           FROM sys.index_columns ic
-           INNER JOIN sys.indexes i ON i.object_id = ic.object_id AND i.index_id = ic.index_id
-           WHERE ic.is_included_column = 0`
-        ),
-        dbPool.request().query(
-          `SELECT
-             fk.name AS fk_name,
-             fkc.parent_object_id,
-             fkc.parent_column_id,
-             fkc.referenced_object_id,
-             fkc.referenced_column_id,
-             fk.delete_referential_action_desc,
-             fk.update_referential_action_desc
-           FROM sys.foreign_keys fk
-           INNER JOIN sys.foreign_key_columns fkc ON fkc.constraint_object_id = fk.object_id`
-        ),
-      ]);
+      const rawMeta = await introspectRawDatabaseMetadata(dbPool);
+      const tableRecords = rawMeta.tables;
+      const colRecords = rawMeta.columns;
+      const idxRecords = rawMeta.indexes;
+      const fkRecords = rawMeta.fks;
 
-      const selectedRows = tablesRes.recordset.filter((row) => {
+      const selectedRows = tableRecords.filter((row) => {
         if (!selectedFilter || selectedFilter.size === 0) return true;
         return (
           selectedFilter.has(`${row.schema_name}.${row.table_name}`) ||
@@ -344,7 +395,7 @@ router.post('/introspect', async (req, res, next) => {
       const uniqueSet = new Set();
       const indexSet = new Set();
 
-      for (const row of idxRes.recordset) {
+      for (const row of idxRecords) {
         const key = `${row.object_id}:${row.column_id}`;
         if (row.is_primary_key) pkSet.add(key);
         else if ((row.is_unique || row.is_unique_constraint) && row.col_count === 1) uniqueSet.add(key);
@@ -352,14 +403,14 @@ router.post('/introspect', async (req, res, next) => {
       }
 
       const fkColumnSet = new Set();
-      for (const fk of fkRes.recordset) {
+      for (const fk of fkRecords) {
         if (selectedObjectIds.has(fk.parent_object_id) && selectedObjectIds.has(fk.referenced_object_id)) {
           fkColumnSet.add(`${fk.parent_object_id}:${fk.parent_column_id}`);
         }
       }
 
       const colsByObjId = new Map();
-      for (const c of colsRes.recordset) {
+      for (const c of colRecords) {
         if (!selectedObjectIds.has(c.object_id)) continue;
         if (!colsByObjId.has(c.object_id)) colsByObjId.set(c.object_id, []);
         colsByObjId.get(c.object_id).push(c);
@@ -414,7 +465,7 @@ router.post('/introspect', async (req, res, next) => {
       });
 
       const relations = [];
-      for (const fk of fkRes.recordset) {
+      for (const fk of fkRecords) {
         const sourceTableId = tableIdByObjId.get(fk.parent_object_id);
         const targetTableId = tableIdByObjId.get(fk.referenced_object_id);
         const sourceColumnId = colIdByObjColKey.get(`${fk.parent_object_id}:${fk.parent_column_id}`);
@@ -981,6 +1032,141 @@ router.post('/query', async (req, res, next) => {
     return res.json(result);
   } catch (error) {
     return handleRouteError(res, next, error, 'sorgu çalıştırma');
+  }
+});
+
+router.post('/object-definition', async (req, res, next) => {
+  const conn = normalizeConnection(req.body?.connection);
+  const schemaName = String(req.body?.schema || 'dbo').trim() || 'dbo';
+  const objName = String(req.body?.name || '').trim();
+  const kind = req.body?.kind === 'procedure' ? 'procedure' : 'view';
+
+  if (!objName) {
+    return res.status(400).json({ ok: false, message: 'Nesne adı zorunludur.' });
+  }
+
+  try {
+    const payload = await withVerifiedDatabase(conn, req.body?.database, async (dbPool, dbName) => {
+      const lookupQuery =
+        kind === 'procedure'
+          ? `SELECT p.object_id, s.name AS schema_name, p.name AS obj_name, OBJECT_DEFINITION(p.object_id) AS definition
+             FROM sys.procedures p
+             INNER JOIN sys.schemas s ON s.schema_id = p.schema_id
+             WHERE p.is_ms_shipped = 0 AND s.name = @schemaName AND p.name = @objName`
+          : `SELECT v.object_id, s.name AS schema_name, v.name AS obj_name, OBJECT_DEFINITION(v.object_id) AS definition
+             FROM sys.views v
+             INNER JOIN sys.schemas s ON s.schema_id = v.schema_id
+             WHERE v.is_ms_shipped = 0 AND s.name = @schemaName AND v.name = @objName`;
+
+      const objRes = await dbPool
+        .request()
+        .input('schemaName', sql.NVarChar(128), schemaName)
+        .input('objName', sql.NVarChar(128), objName)
+        .query(lookupQuery);
+
+      if (objRes.recordset.length === 0) {
+        throw createHttpError(404, `"${schemaName}.${objName}" nesnesi bulunamadı.`);
+      }
+
+      const obj = objRes.recordset[0];
+      const qualified = `${escapeBracket(obj.schema_name)}.${escapeBracket(obj.obj_name)}`;
+
+      if (kind === 'procedure') {
+        const paramRes = await dbPool
+          .request()
+          .input('objectId', sql.Int, obj.object_id)
+          .query(
+            `SELECT
+               pr.name AS param_name,
+               tp.name AS data_type,
+               pr.max_length,
+               pr.is_output,
+               pr.has_default_value
+             FROM sys.parameters pr
+             INNER JOIN sys.types tp ON tp.user_type_id = pr.user_type_id
+             WHERE pr.object_id = @objectId AND pr.parameter_id > 0
+             ORDER BY pr.parameter_id ASC`
+          );
+
+        const parameters = paramRes.recordset.map((p) => ({
+          name: p.param_name,
+          dataType: p.data_type,
+          isOutput: Boolean(p.is_output),
+          hasDefault: Boolean(p.has_default_value),
+        }));
+
+        const sampleArgs = parameters
+          .map((p) => `  ${p.name} = NULL${p.isOutput ? ' OUTPUT' : ''} -- ${p.dataType}`)
+          .join(',\n');
+        const sampleQuery =
+          parameters.length > 0 ? `EXEC ${qualified}\n${sampleArgs};` : `EXEC ${qualified};`;
+
+        return {
+          ok: true,
+          database: dbName,
+          kind,
+          schema: obj.schema_name,
+          name: obj.obj_name,
+          fullName: `${obj.schema_name}.${obj.obj_name}`,
+          definition: obj.definition || '-- Tanım okunamadı (şifreli veya yetki kısıtlı olabilir).',
+          columns: [],
+          parameters,
+          sampleQuery,
+        };
+      }
+
+      const colRecords = await fetchTableColumnsWithPk(dbPool, obj.object_id);
+      return {
+        ok: true,
+        database: dbName,
+        kind,
+        schema: obj.schema_name,
+        name: obj.obj_name,
+        fullName: `${obj.schema_name}.${obj.obj_name}`,
+        definition: obj.definition || '-- Tanım okunamadı.',
+        columns: colRecords.map((c) => ({
+          name: c.column_name,
+          dataType: c.data_type,
+          isNullable: Boolean(c.is_nullable),
+        })),
+        parameters: [],
+        sampleQuery: `SELECT TOP 100 * FROM ${qualified};`,
+      };
+    });
+
+    return res.json(payload);
+  } catch (error) {
+    return handleRouteError(res, next, error, 'nesne tanımı okuma');
+  }
+});
+
+router.post('/diff', async (req, res, next) => {
+  const conn = normalizeConnection(req.body?.connection);
+  const canvasTables = Array.isArray(req.body?.tables) ? req.body.tables : [];
+  const canvasRelations = Array.isArray(req.body?.relations) ? req.body.relations : [];
+
+  try {
+    const diff = await withVerifiedDatabase(conn, req.body?.database, async (dbPool, dbName) => {
+      const rawMeta = await introspectRawDatabaseMetadata(dbPool);
+      const result = computeSchemaDiff({
+        canvasTables,
+        canvasRelations,
+        dbTables: rawMeta.tables,
+        dbColumns: rawMeta.columns,
+        dbIndexes: rawMeta.indexes,
+        dbFks: rawMeta.fks,
+      });
+
+      return {
+        ok: true,
+        database: dbName,
+        ...result,
+      };
+    });
+
+    return res.json(diff);
+  } catch (error) {
+    return handleRouteError(res, next, error, 'şema karşılaştırma');
   }
 });
 

@@ -154,6 +154,16 @@ export const mssqlApi = {
       method: 'POST',
       body: { connection, database, sqlText, maxRows },
     }),
+  getObjectDefinition: (connection, database, schema, name, kind) =>
+    request('/mssql/object-definition', {
+      method: 'POST',
+      body: { connection, database, schema, name, kind },
+    }),
+  diffSchema: (connection, database, tables, relations) =>
+    request('/mssql/diff', {
+      method: 'POST',
+      body: { connection, database, tables, relations },
+    }),
   insertRow: (connection, database, schema, table, values) =>
     request('/mssql/rows/insert', {
       method: 'POST',

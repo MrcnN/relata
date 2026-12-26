@@ -11,6 +11,12 @@ import { useSchemaStore } from '../store/useSchemaStore.js';
 const MssqlDataModal = lazy(() =>
   import('../components/mssql/MssqlDataModal.jsx').then((m) => ({ default: m.MssqlDataModal }))
 );
+const MssqlDiffModal = lazy(() =>
+  import('../components/mssql/MssqlDiffModal.jsx').then((m) => ({ default: m.MssqlDiffModal }))
+);
+const MssqlObjectModal = lazy(() =>
+  import('../components/mssql/MssqlObjectModal.jsx').then((m) => ({ default: m.MssqlObjectModal }))
+);
 const MssqlQueryModal = lazy(() =>
   import('../components/mssql/MssqlQueryModal.jsx').then((m) => ({ default: m.MssqlQueryModal }))
 );
@@ -65,7 +71,10 @@ export function EditorPage({ onBackToDashboard, onPreviewShare }) {
   });
   const [selectedMssqlDb, setSelectedMssqlDb] = useState('');
   const [dataModalTarget, setDataModalTarget] = useState(null);
+  const [objectModalTarget, setObjectModalTarget] = useState(null);
+  const [isDiffModalOpen, setIsDiffModalOpen] = useState(false);
   const [isQueryModalOpen, setIsQueryModalOpen] = useState(false);
+  const [queryInitialSql, setQueryInitialSql] = useState('');
   const [mssqlRefreshSignal, setMssqlRefreshSignal] = useState(0);
 
   const activeProjectId = useSchemaStore((state) => state.activeProjectId);
@@ -183,7 +192,10 @@ export function EditorPage({ onBackToDashboard, onPreviewShare }) {
           <LeftToolbar
             isMssqlOpen={isMssqlOpen}
             onToggleMssql={() => setIsMssqlOpen((prev) => !prev)}
-            onOpenQueryConsole={() => setIsQueryModalOpen(true)}
+            onOpenQueryConsole={() => {
+              setQueryInitialSql('');
+              setIsQueryModalOpen(true);
+            }}
             onSelectMode={() => setIsInspectorOpen(true)}
             onAddTable={() => {
               addTable();
@@ -207,7 +219,12 @@ export function EditorPage({ onBackToDashboard, onPreviewShare }) {
               onChangeDatabase={setSelectedMssqlDb}
               refreshSignal={mssqlRefreshSignal}
               onOpenTableData={(target) => setDataModalTarget(target)}
-              onOpenQueryConsole={() => setIsQueryModalOpen(true)}
+              onOpenObject={(target) => setObjectModalTarget(target)}
+              onOpenSchemaDiff={() => setIsDiffModalOpen(true)}
+              onOpenQueryConsole={() => {
+                setQueryInitialSql('');
+                setIsQueryModalOpen(true);
+              }}
               onClose={() => setIsMssqlOpen(false)}
             />
           ) : null}
@@ -303,11 +320,38 @@ export function EditorPage({ onBackToDashboard, onPreviewShare }) {
           {isQueryModalOpen ? (
             <MssqlQueryModal
               isOpen={isQueryModalOpen}
-              onClose={() => setIsQueryModalOpen(false)}
+              onClose={() => {
+                setIsQueryModalOpen(false);
+                setQueryInitialSql('');
+              }}
               connection={mssqlConnection}
               selectedDatabase={selectedMssqlDb}
               onChangeDatabase={setSelectedMssqlDb}
+              initialSqlText={queryInitialSql}
               onQueryExecuted={() => setMssqlRefreshSignal((n) => n + 1)}
+            />
+          ) : null}
+
+          {objectModalTarget ? (
+            <MssqlObjectModal
+              isOpen={Boolean(objectModalTarget)}
+              onClose={() => setObjectModalTarget(null)}
+              target={objectModalTarget}
+              connection={mssqlConnection}
+              onOpenInQuery={(sampleSql) => {
+                setQueryInitialSql(sampleSql);
+                setIsQueryModalOpen(true);
+              }}
+            />
+          ) : null}
+
+          {isDiffModalOpen ? (
+            <MssqlDiffModal
+              isOpen={isDiffModalOpen}
+              onClose={() => setIsDiffModalOpen(false)}
+              connection={mssqlConnection}
+              selectedDatabase={selectedMssqlDb}
+              onSchemaSynchronized={() => setMssqlRefreshSignal((n) => n + 1)}
             />
           ) : null}
         </Suspense>
